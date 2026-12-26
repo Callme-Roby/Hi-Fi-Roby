@@ -8,6 +8,15 @@ mkdir -p resultats
 for i in $(seq 60); do adb shell 'mkdir -p /sdcard/Music && touch /sdcard/Music/.pret' 2>/dev/null && break; sleep 2; done
 adb shell rm -f /sdcard/Music/.pret
 for f in a.mp3 b.m4a c.flac; do adb push "essais/sons/$f" "/sdcard/Music/$f"; done
+# Demande à Android de les répertorier, puis attend qu'il les connaisse tous.
+for i in $(seq 30); do
+  for f in a.mp3 b.m4a c.flac; do adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Music/$f" > /dev/null; done
+  adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null 2>&1
+  sleep 2
+  connus=$(adb shell content query --uri content://media/external/audio/media --projection title | grep -c 'title=')
+  [ "$connus" -ge 3 ] && break
+done
+echo "Morceaux répertoriés par Android : $connus"
 adb shell settings put global window_animation_scale 0
 
 if [ "$partie" = essais ]; then
