@@ -16,6 +16,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /**
  * Le visuel chrome. Il se dessine sur son propre fil, à sa propre définition :
@@ -95,11 +96,12 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
             var px = 0
             var scale = 1f
             var slow = 0
+            var fresh = 0 // images dessinées depuis le dernier changement de définition
             while (running) {
                 val start = SystemClock.elapsedRealtime()
                 if (!visible) { last = start; sleep(150); continue }
                 val want = min(760f, side / density * min(2f, density)).times(scale).roundToInt().coerceAtLeast(16)
-                if (want != px) { px = want; resize(px) }
+                if (want != px) { px = want; fresh = 0; resize(px) }
                 val dt = min(.05, (start - last) / 1000.0); last = start
                 if (!calm) clock += dt * .55
                 val goal = colors
@@ -113,9 +115,14 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
                 GLES20.glFinish()
                 val cost = SystemClock.elapsedRealtime() - start
                 if (!EGL14.eglSwapBuffers(display, surface)) return
-                slow = if (cost > FRAME_MS) slow + 1 else maxOf(0, slow - 1)
-                if (slow > 25 && scale > .45f) { scale *= .8f; slow = 0 }
-                val rest = (if (calm) 1000 else FRAME_MS) - (SystemClock.elapsedRealtime() - start)
+                // Les deux premières images coûtent plus cher (préparation) : on ne les compte pas.
+                if (++fresh > 2) slow = if (cost > FRAME_MS) slow + 1 else maxOf(0, slow - 1)
+                // Le coût suit la surface : on vise directement la définition qui tient dans le temps d'une image.
+                if (scale > MIN_SCALE && (slow > 12 || slow > 0 && cost > 3 * FRAME_MS)) {
+                    scale = maxOf(MIN_SCALE, scale * sqrt(.6f * FRAME_MS / cost).coerceIn(.3f, .85f)); slow = 0
+                }
+                // Toujours au moins autant de repos que de dessin : l'interface a besoin de la même puce graphique.
+                val rest = maxOf((if (calm) 1000 else FRAME_MS) - (SystemClock.elapsedRealtime() - start), min(cost, 500))
                 if (rest > 0) sleep(rest)
             }
         }
@@ -192,6 +199,7 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
     private companion object {
         /** 30 images par seconde : le mouvement est lent, et le téléphone chauffe moins sur une soirée. */
         const val FRAME_MS = 33L
+        const val MIN_SCALE = .15f
         const val SPAN = 1200.0
     }
 }

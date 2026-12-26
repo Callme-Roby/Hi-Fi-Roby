@@ -39,6 +39,7 @@ import org.junit.Test
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.regex.Pattern
 
 /** Essais sur un Android qui tourne vraiment, avec les fichiers de essais/sons copiés dans /sdcard/Music. */
 class RealPhoneTest {
@@ -127,7 +128,7 @@ class RealPhoneTest {
         wait("l'épinglage") { Kiosk.pinned(context) }
         settle(1500)
         // La première fois, Android affiche par-dessus sa propre aide « plein écran ».
-        device.wait(Until.findObject(By.text("Got it")), 4000)?.click()
+        device.wait(Until.findObject(By.text(Pattern.compile("got it", Pattern.CASE_INSENSITIVE))), 4000)?.click()
         settle(1000); shot("soiree")
 
         val am = context.getSystemService(AudioManager::class.java)

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Lancé par GitHub Actions sur un Android émulé : essais complets, puis essai de l'APK final.
+# Lancé par GitHub Actions sur un Android émulé. « essais » : essais complets ; « apk » : contrôle de l'APK final.
 set -u
+partie=$1
+ok=1
 mkdir -p resultats
 # Juste après le démarrage, le stockage n'est pas toujours prêt.
 for i in $(seq 60); do adb shell 'mkdir -p /sdcard/Music && touch /sdcard/Music/.pret' 2>/dev/null && break; sleep 2; done
@@ -8,12 +10,12 @@ adb shell rm -f /sdcard/Music/.pret
 for f in a.mp3 b.m4a c.flac; do adb push "essais/sons/$f" "/sdcard/Music/$f"; done
 adb shell settings put global window_animation_scale 0
 
+if [ "$partie" = essais ]; then
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd notification allow_dnd app.socle || true
 adb logcat -c
 # Un essai à la fois, limité dans le temps : un blocage n'empêche pas les suivants.
-ok=1
 for essai in RealPhoneTest#lectureFileEtRecherche VisualTest#visuelChrome RealPhoneTest#egaliseurSurUneAutreSession RealPhoneTest#soiree; do
   echo "== Essai $essai"
   debut=$(date +%s)
@@ -31,8 +33,8 @@ done
 adb logcat -d > resultats/journal.txt
 adb pull /sdcard/Android/data/app.socle/files/captures resultats/ || true
 
+else
 # L'APK compressé, celui qui sera installé : il doit démarrer et jouer.
-adb uninstall app.socle.test; adb uninstall app.socle
 adb install -g app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -W -n app.socle/.MainActivity
@@ -68,9 +70,11 @@ if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|s
 fi
 if grep -q 'Process: app.socle' resultats/journal-apk-final.txt; then grep -B1 -A20 'Process: app.socle' resultats/journal-apk-final.txt; ok=0; fi
 
+fi
+
 # Les captures, dans le journal : elles se relisent sans rien télécharger d'autre.
-echo "CAPTURE apk-final $(base64 -w0 resultats/apk-final.png)"
-grep -E ' (E|W) Socle|Socle +:' resultats/journal.txt | head -20
+[ "$partie" = apk ] && echo "CAPTURE apk-final $(base64 -w0 resultats/apk-final.png)"
+grep -E ' (E|W) Socle|Socle +:' resultats/journal*.txt | head -20
 for i in resultats/captures/*.jpg; do
   [ -f "$i" ] && echo "CAPTURE $(basename "$i" .jpg) $(base64 -w0 "$i")"
 done

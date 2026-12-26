@@ -14,13 +14,14 @@ permissions:
 
 jobs:
   essais:
-    name: Android ${{ matrix.nom }}
+    name: Android ${{ matrix.version.nom }} ${{ matrix.partie }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
+        partie: [essais, apk]
+        version:
           - { api: 28, nom: "9", cible: default }
           - { api: 35, nom: "15", cible: google_apis }
     steps:
@@ -30,22 +31,22 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew assembleDebug assembleDebugAndroidTest assembleRelease
+      - run: ./gradlew ${{ matrix.partie == 'apk' && 'assembleRelease' || 'assembleDebug assembleDebugAndroidTest' }}
       - name: Accélérer l'émulateur
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
-          target: ${{ matrix.cible }}
+          api-level: ${{ matrix.version.api }}
+          target: ${{ matrix.version.cible }}
           arch: x86_64
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./essais/emulateur.sh
+          script: ./essais/emulateur.sh ${{ matrix.partie }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: essais-android-${{ matrix.nom }}
+          name: android-${{ matrix.version.nom }}-${{ matrix.partie }}
           path: resultats
