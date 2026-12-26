@@ -94,8 +94,11 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
             var clock = 0.0
             var last = SystemClock.elapsedRealtime()
             var px = 0
-            var scale = 1f
+            // Départ léger, puis la définition monte si le téléphone suit : elle ne bloque donc jamais l'interface au début.
+            var scale = START_SCALE
+            var ceiling = 1f
             var slow = 0
+            var quick = 0
             var fresh = 0 // images dessinées depuis le dernier changement de définition
             while (running) {
                 val start = SystemClock.elapsedRealtime()
@@ -113,13 +116,19 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
                 GLES20.glUniform3fv(uC, 4, shown, 0)
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3)
                 GLES20.glFinish()
-                val cost = SystemClock.elapsedRealtime() - start
+                val cost = (SystemClock.elapsedRealtime() - start).coerceAtLeast(1)
                 if (!EGL14.eglSwapBuffers(display, surface)) return
                 // Les deux premières images coûtent plus cher (préparation) : on ne les compte pas.
-                if (++fresh > 2) slow = if (cost > FRAME_MS) slow + 1 else maxOf(0, slow - 1)
-                // Le coût suit la surface : on vise directement la définition qui tient dans le temps d'une image.
+                if (++fresh > 2) {
+                    slow = if (cost > FRAME_MS) slow + 1 else maxOf(0, slow - 1)
+                    quick = if (cost < FRAME_MS / 3) quick + 1 else 0
+                }
                 if (scale > MIN_SCALE && (slow > 12 || slow > 0 && cost > 3 * FRAME_MS)) {
-                    scale = maxOf(MIN_SCALE, scale * sqrt(.6f * FRAME_MS / cost).coerceIn(.3f, .85f)); slow = 0
+                    // Le coût suit la surface : on vise la définition qui tient dans le temps d'une image, et on n'y remonte plus.
+                    ceiling = scale * .9f
+                    scale = maxOf(MIN_SCALE, scale * sqrt(.6f * FRAME_MS / cost).coerceIn(.3f, .85f)); slow = 0; quick = 0
+                } else if (quick > 4 && scale < ceiling) {
+                    scale = min(ceiling, scale * 1.4f); quick = 0
                 }
                 // Toujours au moins autant de repos que de dessin : l'interface a besoin de la même puce graphique.
                 val rest = maxOf((if (calm) 1000 else FRAME_MS) - (SystemClock.elapsedRealtime() - start), min(cost, 500))
@@ -200,6 +209,7 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
         /** 30 images par seconde : le mouvement est lent, et le téléphone chauffe moins sur une soirée. */
         const val FRAME_MS = 33L
         const val MIN_SCALE = .15f
+        const val START_SCALE = .3f
         const val SPAN = 1200.0
     }
 }

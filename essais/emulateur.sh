@@ -18,6 +18,8 @@ for i in $(seq 30); do
 done
 echo "Morceaux répertoriés par Android : $connus"
 adb shell settings put global window_animation_scale 0
+# L'accueil d'Android émulé se fige parfois : son message ne doit pas couvrir Socle. Nos propres blocages sont lus dans le journal.
+adb shell settings put global hide_error_dialogs 1
 
 if [ "$partie" = essais ]; then
 adb install -g app/build/outputs/apk/debug/app-debug.apk
@@ -63,7 +65,7 @@ PY
   adb shell input tap "$x" "$y"
 }
 # Tout se passe avec le mini-lecteur en portrait : sa ligne avance en lecture et s'arrête en pause.
-toucher text File
+for i in 1 2 3; do toucher text File; [ "$x" -gt 0 ] && break; sleep 3; done
 sleep 2
 toucher content-desc Lecture
 sleep 2
@@ -77,6 +79,7 @@ adb logcat -d > resultats/journal-apk-final.txt
 if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|state=PlaybackState \{state=(PLAYING\(3\)|3)'; then
   echo "L'APK final ne joue pas"; grep -E 'state=' resultats/session.txt; ok=0
 fi
+if grep -q 'ANR in app.socle' resultats/journal-apk-final.txt; then echo "L'APK final s'est figé"; ok=0; fi
 if grep -q 'Process: app.socle' resultats/journal-apk-final.txt; then grep -B1 -A20 'Process: app.socle' resultats/journal-apk-final.txt; ok=0; fi
 
 fi
