@@ -1,0 +1,115 @@
+name: Fabriquer l'APK
+
+# À chaque envoi de code : tests, fabrication, puis mise à disposition de l'APK.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew testDebugUnitTest --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapports-de-tests
+          path: |
+            app/build/reports
+            app/build/captures
+
+  apk:
+    name: APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      name: ${{ steps.key.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Préparer la clé de signature
+        id: key
+        env:
+          KEY: ${{ secrets.SOCLE_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SOCLE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEY" ] && [ -n "$PASSWORD" ]; then
+            printf '%s' "$KEY" | tr -d '[:space:]' | base64 -d > "$RUNNER_TEMP/socle.jks"
+            echo "SOCLE_KEYSTORE_FILE=$RUNNER_TEMP/socle.jks" >> "$GITHUB_ENV"
+            echo "name=Socle.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Clé absente des secrets : APK signé avec une clé temporaire. Il faudra désinstaller Socle avant la version suivante."
+            echo "name=Socle-cle-temporaire.apk" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compiler
+        env:
+          SOCLE_KEYSTORE_PASSWORD: ${{ secrets.SOCLE_KEYSTORE_PASSWORD }}
+          SOCLE_BUILD_NUMBER: ${{ github.run_number }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      - name: Vérifier la signature
+        run: |
+          mkdir -p sortie
+          cp app/build/outputs/apk/release/app-release.apk "sortie/${{ steps.key.outputs.name }}"
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "sortie/${{ steps.key.outputs.name }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Socle
+          path: sortie/*.apk
+      - name: Effacer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/socle.jks"
+
+  publier:
+    name: Mettre à disposition
+    needs: [tests, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency: publication
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Socle
+      - name: Remplacer l'APK de la dernière version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NAME: ${{ needs.apk.outputs.name }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          cat > notes.md <<EOF
+          Version 1.0.${{ github.run_number }}, fabriquée le $(TZ=Europe/Paris date '+%d/%m/%Y à %H:%M') depuis la branche \`$BRANCH\`.
+
+          Ouvre cette page sur ton téléphone Android et touche **$NAME** pour l'installer.
+          EOF
+          if [ "$NAME" != "Socle.apk" ]; then
+            printf '\nClé temporaire : désinstalle Socle avant d’installer la version suivante.\n' >> notes.md
+          fi
+          gh release view derniere-version > /dev/null 2>&1 ||
+            gh release create derniere-version --prerelease --target "$GITHUB_SHA" --title "Socle, dernière version" --notes-file notes.md
+          gh release upload derniere-version "$NAME" --clobber
+          gh release edit derniere-version --notes-file notes.md
