@@ -101,4 +101,5 @@ dependencies {
     androidTestImplementation(libs.test.core)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.ext)
+    androidTestImplementation(libs.test.uiautomator)
 }

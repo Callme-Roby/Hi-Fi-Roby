@@ -68,7 +68,8 @@ class StageFit(val side: Dp, val top: Dp, val bottom: Dp) {
 fun Stage(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
     val pad = if (f.compact) Modifier.padding(16.dp, 8.dp)
     else if (f.wide) Modifier.padding(24.dp, 16.dp, 24.dp, 12.dp) else Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp)
-    Box(modifier) {
+    BoxWithConstraints(modifier) {
+        val full = maxWidth
         BoxWithConstraints(Modifier.fillMaxSize().then(pad), if (f.wide) Alignment.Center else Alignment.TopCenter) {
             val gap = if (f.compact) 8.dp else 12.dp
             val side = min(maxWidth, maxHeight - 44.dp - gap)
@@ -79,7 +80,9 @@ fun Stage(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
         }
         val left = if (f.compact) 20.dp else if (f.wide) 24.dp else 20.dp
         Row(
-            Modifier.offset(left, if (f.compact) 8.dp else if (f.wide) 16.dp else 12.dp).height(44.dp).widthIn(max = 116.dp)
+            Modifier.offset(left, if (f.compact) 8.dp else if (f.wide) 16.dp else 12.dp).height(44.dp)
+                // Le nom s'arrête avant le sélecteur, centré, qui fait 155 de large.
+                .widthIn(max = (full - 155.dp) / 2 - left - 8.dp)
                 .semantics(mergeDescendants = true) { contentDescription = "Sortie du son" },
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
         ) {
@@ -163,7 +166,7 @@ fun PlayPanel(s: SocleState, a: SocleActions, f: Frame) {
         Text(t.artist, Type.of(18), c.dim, maxLines = 1)
     }
     val blocked = s.skipBlocked
-    Box(Modifier.fillMaxWidth().height(48.dp)) {
+    Box(Modifier.fillMaxWidth().height(53.dp)) {
         var drag by remember { mutableStateOf<Float?>(null) }
         val total = s.durationMs.coerceAtLeast(1)
         val at = drag ?: s.positionMs.toFloat().coerceAtMost(total.toFloat())

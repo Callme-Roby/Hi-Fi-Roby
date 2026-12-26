@@ -21,7 +21,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.socle.ui.SocleApp
 
 class MainActivity : ComponentActivity(), Pickers {
-    private val model: SocleModel by viewModels()
+    internal val model: SocleModel by viewModels()
 
     private val audioPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { model.filesPicked(it) }
     private val videoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { u: Uri? -> u?.let(model::clipPicked) }

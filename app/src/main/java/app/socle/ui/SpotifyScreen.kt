@@ -3,6 +3,7 @@ package app.socle.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +28,7 @@ fun SpotifyScreen(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
     var classic by rememberSaveable { mutableStateOf(false) }
 
     Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(Icons.back, "Retour aux réglages") { a.show(Screen.SETTINGS) }
+        IconButton(Icons.back, "Retour aux réglages", modifier = Modifier.offset((-12).dp)) { a.show(Screen.SETTINGS) }
         Text("Test Spotify", Type.h2)
     }
     Text("Le but : savoir si l'égaliseur de Socle peut agir sur le son de Spotify, sur ton téléphone.", color = c.dim)

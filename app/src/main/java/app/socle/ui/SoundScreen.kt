@@ -78,10 +78,10 @@ fun decibels(v: Float): String {
 fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
     val c = colors()
     val set = s.settings
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Text("Égaliseur", if (f.narrow) Type.of(20, 800, 1.1f) else Type.h2, maxLines = 1, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text("Égaliseur", if (f.narrow) Type.of(20, 800, 1.1f) else Type.h2, maxLines = 1)
         Segments(listOf("Profils", "Genres"), if (set.genresTab) 1 else 0, c.soft) { a.eqTab(it == 1) }
-        Row(Modifier.weight(1f), Arrangement.End) { Toggle(set.eqOn, "Égaliseur actif") { a.eqOn() } }
+        Toggle(set.eqOn, "Égaliseur actif") { a.eqOn() }
     }
 
     var naming by rememberSaveable { mutableStateOf(false) }
