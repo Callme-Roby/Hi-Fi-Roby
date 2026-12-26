@@ -11,6 +11,7 @@ import android.media.MediaScannerConnection
 import android.media.audiofx.AudioEffect
 import android.view.KeyEvent
 import android.view.TextureView
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
@@ -63,14 +65,7 @@ class RealPhoneTest {
         while (System.currentTimeMillis() < end) { rule.waitForIdle(); Thread.sleep(100) }
     }
 
-    private fun shot(name: String) {
-        rule.waitForIdle()
-        val dir = context.getExternalFilesDir("captures")!!
-        ui.takeScreenshot()?.let { b ->
-            val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), b.width / 2, b.height / 2, true)
-            File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }
-        }
-    }
+    private fun shot(name: String) { rule.waitForIdle(); capture(name) }
 
     private fun tap(label: String) = rule.onNodeWithContentDescription(label).performClick()
 
@@ -110,31 +105,6 @@ class RealPhoneTest {
         shot("file")
     }
 
-    @Test fun visuelChrome() {
-        rule.runOnUiThread { model.jump(s.queue.indexOfFirst { it.title == "Dernier bain" }); model.visual(true) }
-        settle(6000)
-        shot("visuel")
-        fun texture(v: View): TextureView? = v as? TextureView
-            ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { texture(g.getChildAt(it)) } }
-        fun picture() = rule.runOnUiThread { texture(rule.activity.window.decorView)?.getBitmap(64, 64) }
-        val a = picture()
-        assertNotNull("le visuel n'est pas affiché", a)
-        fun px(b: Bitmap) = IntArray(64 * 64).also { b.getPixels(it, 0, 64, 0, 0, 64, 64) }
-        assertTrue("image unie", px(a!!).distinct().size > 200)
-        settle(1500)
-        assertFalse("image figée", px(a).contentEquals(px(picture()!!)))
-        rule.runOnUiThread { rule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-        settle(3500)
-        shot("visuel-couche")
-        rule.runOnUiThread { model.visual(false) }
-        for (screen in listOf(Screen.PLAY, Screen.SOUND, Screen.QUEUE, Screen.PARTY, Screen.SETTINGS)) {
-            rule.runOnUiThread { model.show(screen) }
-            settle(700); shot("couche-" + screen.name.lowercase())
-        }
-        rule.runOnUiThread { rule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-        settle(1500)
-    }
-
     private fun type(code: String) { for (k in code) { rule.onNodeWithText(k.toString()).performClick() } }
 
     /** Quoi qu'il arrive, l'épinglage est retiré : sinon Android refuse de fermer l'appli et l'erreur d'origine est masquée. */
@@ -155,7 +125,10 @@ class RealPhoneTest {
         // La demande de confirmation d'Android.
         device.wait(Until.findObject(By.res("com.android.systemui:id/screen_pinning_ok_button")), 8000)?.click()
         wait("l'épinglage") { Kiosk.pinned(context) }
-        settle(1500); shot("soiree")
+        settle(1500)
+        // La première fois, Android affiche par-dessus sa propre aide « plein écran ».
+        device.wait(Until.findObject(By.text("Got it")), 4000)?.click()
+        settle(1000); shot("soiree")
 
         val am = context.getSystemService(AudioManager::class.java)
         fun percent() = am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -207,17 +180,74 @@ class RealPhoneTest {
         track.release()
     }
 
-    companion object {
-        private val instrumentation = InstrumentationRegistry.getInstrumentation()
-        private val ui get() = instrumentation.uiAutomation
-        private val context get() = instrumentation.targetContext
-        private val device by lazy { UiDevice.getInstance(instrumentation) }
+    companion object { @JvmStatic @BeforeClass fun files() = indexFiles() }
+}
 
-        @JvmStatic @BeforeClass fun files() {
-            val done = CountDownLatch(3)
-            val paths = arrayOf("a.mp3", "b.m4a", "c.flac").map { "/sdcard/Music/$it" }.toTypedArray()
-            MediaScannerConnection.scanFile(context, paths, null) { _, uri -> if (uri != null) done.countDown() }
-            assertTrue("fichiers non indexés", done.await(30, TimeUnit.SECONDS))
-        }
+/** Le visuel, dans l'appli lancée normalement : l'outil de test Compose arrêterait l'horloge entre deux images. */
+class VisualTest {
+    @get:Rule val rule = ActivityScenarioRule(MainActivity::class.java)
+
+    private fun <T> ui(block: (MainActivity) -> T): T {
+        var out: Result<T>? = null
+        rule.scenario.onActivity { out = runCatching { block(it) } }
+        return out!!.getOrThrow()
     }
+
+    private fun texture(v: View): TextureView? = v as? TextureView
+        ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { texture(g.getChildAt(it)) } }
+
+    private fun pixels() = ui { texture(it.window.decorView)?.getBitmap(64, 64) }
+        ?.let { b -> IntArray(64 * 64).also { b.getPixels(it, 0, 64, 0, 0, 64, 64) } }
+
+    @Test fun visuelChrome() {
+        val end = System.currentTimeMillis() + 15_000
+        while (!ui { it.model.state.library.size == 3 && it.model.state.queue.isNotEmpty() }) {
+            assertTrue("morceaux absents", System.currentTimeMillis() < end); Thread.sleep(200)
+        }
+        ui { a -> a.model.jump(a.model.state.queue.indexOfFirst { it.title == "Dernier bain" }); a.model.visual(true) }
+        Thread.sleep(6000); capture("visuel")
+        val first = pixels()
+        assertNotNull("le visuel n'est pas affiché", first)
+        assertTrue("image unie", first!!.distinct().size > 200)
+        Thread.sleep(1500)
+        assertFalse("image figée", first.contentEquals(pixels()))
+        // Le visuel ne doit pas ralentir les boutons.
+        val waits = (1..10).map { Thread.sleep(100); val t = System.nanoTime(); ui { }; (System.nanoTime() - t) / 1_000_000 }
+        Log.i("Socle", "Attente de l'interface pendant le visuel, en ms : $waits")
+        assertTrue("interface ralentie : $waits", waits.sorted()[5] < 250)
+
+        ui { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+        Thread.sleep(3500); capture("visuel-couche")
+        ui { it.model.visual(false) }
+        for (screen in listOf(Screen.PLAY, Screen.SOUND, Screen.QUEUE, Screen.PARTY, Screen.SETTINGS)) {
+            ui { it.model.show(screen) }
+            Thread.sleep(900); capture("couche-" + screen.name.lowercase())
+        }
+        ui { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
+        Thread.sleep(2500)
+        ui { it.model.show(Screen.QUEUE) }
+        Thread.sleep(1000); capture("mini-lecteur")
+        ui { if (it.model.state.playing) it.model.playPause() }
+    }
+
+    companion object { @JvmStatic @BeforeClass fun files() = indexFiles() }
+}
+
+private val instrumentation = InstrumentationRegistry.getInstrumentation()
+private val context get() = instrumentation.targetContext
+private val device by lazy { UiDevice.getInstance(instrumentation) }
+
+private fun capture(name: String) {
+    val dir = context.getExternalFilesDir("captures")!!
+    instrumentation.uiAutomation.takeScreenshot()?.let { b ->
+        val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), b.width / 2, b.height / 2, true)
+        File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+    }
+}
+
+private fun indexFiles() {
+    val done = CountDownLatch(3)
+    val paths = arrayOf("a.mp3", "b.m4a", "c.flac").map { "/sdcard/Music/$it" }.toTypedArray()
+    MediaScannerConnection.scanFile(context, paths, null) { _, uri -> if (uri != null) done.countDown() }
+    assertTrue("fichiers non indexés", done.await(30, TimeUnit.SECONDS))
 }

@@ -14,10 +14,15 @@ adb shell cmd notification allow_dnd app.socle || true
 adb logcat -c
 # Un essai à la fois, limité dans le temps : un blocage n'empêche pas les suivants.
 ok=1
-for essai in lectureFileEtRecherche visuelChrome soiree egaliseurSurUneAutreSession; do
+for essai in RealPhoneTest#lectureFileEtRecherche VisualTest#visuelChrome RealPhoneTest#egaliseurSurUneAutreSession RealPhoneTest#soiree; do
   echo "== Essai $essai"
-  timeout 150 adb shell am instrument -w -e class "app.socle.RealPhoneTest#$essai" \
+  debut=$(date +%s)
+  timeout 150 adb shell am instrument -w -e class "app.socle.$essai" \
     app.socle.test/androidx.test.runner.AndroidJUnitRunner > resultats/essai.txt || echo "Essai $essai arrêté ou bloqué"
+  if [ $(( $(date +%s) - debut )) -ge 150 ]; then # où en était l'appli ?
+    adb root > /dev/null 2>&1; sleep 2
+    adb shell 'debuggerd -j $(pidof app.socle) 2>/dev/null || debuggerd -b $(pidof app.socle)' | grep -A25 '"main"' | head -30
+  fi
   grep -vE '^\s+at (java|android|androidx|kotlin|kotlinx|org\.junit)' resultats/essai.txt
   grep -q '^OK (' resultats/essai.txt || ok=0
   adb shell am task lock stop > /dev/null 2>&1
@@ -32,11 +37,9 @@ adb install -g app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -W -n app.socle/.MainActivity
 sleep 8
-# Touche le bouton de lecture, comme une personne.
 toucher() { # par description ou par texte
   adb shell uiautomator dump /sdcard/ecran.xml > /dev/null
   adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
-  local x y
   read -r x y < <(python3 - "$1" "$2" <<'PY'
 import re, sys
 s = open("resultats/ecran.xml", encoding="utf-8").read()
@@ -48,25 +51,25 @@ PY
   echo "Touche $2 : $x $y"
   adb shell input tap "$x" "$y"
 }
-toucher content-desc Lecture
-sleep 5
-adb exec-out screencap -p > resultats/apk-final.png
-adb shell dumpsys media_session > resultats/session.txt
-
-# Mini-lecteur en portrait : la ligne avance en lecture et s'arrête en pause.
+# Tout se passe avec le mini-lecteur en portrait : sa ligne avance en lecture et s'arrête en pause.
 toucher text File
-sleep 1
+sleep 2
+toucher content-desc Lecture
+sleep 2
 python3 essais/barre.py lecture || { echo "La ligne n'avance pas"; ok=0; }
-toucher content-desc Pause
+adb shell dumpsys media_session > resultats/session.txt
+adb exec-out screencap -p > resultats/apk-final.png
+adb shell input tap "$x" "$y"
 sleep 1
 python3 essais/barre.py pause || { echo "La ligne bouge en pause"; ok=0; }
 adb logcat -d > resultats/journal-apk-final.txt
 if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|state=PlaybackState \{state=(PLAYING\(3\)|3)'; then
   echo "L'APK final ne joue pas"; grep -E 'state=' resultats/session.txt; ok=0
 fi
-if grep -q 'FATAL EXCEPTION' resultats/journal-apk-final.txt; then grep -A20 'FATAL EXCEPTION' resultats/journal-apk-final.txt; ok=0; fi
+if grep -q 'Process: app.socle' resultats/journal-apk-final.txt; then grep -B1 -A20 'Process: app.socle' resultats/journal-apk-final.txt; ok=0; fi
 
 # Les captures, dans le journal : elles se relisent sans rien télécharger d'autre.
+echo "CAPTURE apk-final $(base64 -w0 resultats/apk-final.png)"
 grep -E ' (E|W) Socle|Socle +:' resultats/journal.txt | head -20
 for i in resultats/captures/*.jpg; do
   [ -f "$i" ] && echo "CAPTURE $(basename "$i" .jpg) $(base64 -w0 "$i")"
