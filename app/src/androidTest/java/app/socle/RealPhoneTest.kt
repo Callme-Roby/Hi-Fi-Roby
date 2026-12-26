@@ -54,9 +54,17 @@ class RealPhoneTest {
             if (System.currentTimeMillis() > end) { shot("echec"); throw AssertionError("Pas obtenu : $what") }
             Thread.sleep(100)
         }
+        rule.waitForIdle()
+    }
+
+    /** L'outil de test ne redessine l'écran que lorsqu'on le lui demande : à faire avant de regarder. */
+    private fun settle(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) { rule.waitForIdle(); Thread.sleep(100) }
     }
 
     private fun shot(name: String) {
+        rule.waitForIdle()
         val dir = context.getExternalFilesDir("captures")!!
         ui.takeScreenshot()?.let { b ->
             val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), b.width / 2, b.height / 2, true)
@@ -74,7 +82,7 @@ class RealPhoneTest {
         rule.runOnUiThread { model.jump(s.queue.indexOfFirst { it.title == "Dernier bain" }) }
         wait("la lecture avance") { s.playing && s.positionMs > 1500 }
         assertTrue("durée ${s.durationMs}", s.durationMs in 24_000..26_500)
-        Thread.sleep(1500); shot("lecture")
+        settle(1500); shot("lecture")
 
         // Le nouveau réglage doit atteindre le moteur audio, sans arrêter la musique.
         val eq = (rule.activity.application as SocleApplication).eq
@@ -104,7 +112,7 @@ class RealPhoneTest {
 
     @Test fun visuelChrome() {
         rule.runOnUiThread { model.jump(s.queue.indexOfFirst { it.title == "Dernier bain" }); model.visual(true) }
-        Thread.sleep(6000)
+        settle(6000)
         shot("visuel")
         fun texture(v: View): TextureView? = v as? TextureView
             ?: (v as? ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { texture(g.getChildAt(it)) } }
@@ -113,18 +121,18 @@ class RealPhoneTest {
         assertNotNull("le visuel n'est pas affiché", a)
         fun px(b: Bitmap) = IntArray(64 * 64).also { b.getPixels(it, 0, 64, 0, 0, 64, 64) }
         assertTrue("image unie", px(a!!).distinct().size > 200)
-        Thread.sleep(1500)
+        settle(1500)
         assertFalse("image figée", px(a).contentEquals(px(picture()!!)))
         rule.runOnUiThread { rule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
-        Thread.sleep(3500)
+        settle(3500)
         shot("visuel-couche")
         rule.runOnUiThread { model.visual(false) }
         for (screen in listOf(Screen.PLAY, Screen.SOUND, Screen.QUEUE, Screen.PARTY, Screen.SETTINGS)) {
             rule.runOnUiThread { model.show(screen) }
-            Thread.sleep(700); shot("couche-" + screen.name.lowercase())
+            settle(700); shot("couche-" + screen.name.lowercase())
         }
         rule.runOnUiThread { rule.activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT }
-        Thread.sleep(1500)
+        settle(1500)
     }
 
     private fun type(code: String) { for (k in code) { rule.onNodeWithText(k.toString()).performClick() } }
@@ -139,17 +147,17 @@ class RealPhoneTest {
         // La demande de confirmation d'Android.
         device.wait(Until.findObject(By.res("com.android.systemui:id/screen_pinning_ok_button")), 8000)?.click()
         wait("l'épinglage") { Kiosk.pinned(context) }
-        Thread.sleep(1500); shot("soiree")
+        settle(1500); shot("soiree")
 
         val am = context.getSystemService(AudioManager::class.java)
         fun percent() = am.getStreamVolume(AudioManager.STREAM_MUSIC) * 100 / am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
         assertTrue("volume ${percent()}", percent() <= 50)
         repeat(4) { device.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP) }
         am.setStreamVolume(AudioManager.STREAM_MUSIC, am.getStreamMaxVolume(AudioManager.STREAM_MUSIC), 0)
-        Thread.sleep(1000)
+        settle(1000)
         assertTrue("volume ${percent()}", percent() <= 50)
 
-        device.pressHome(); Thread.sleep(1500)
+        device.pressHome(); settle(1500)
         assertEquals("Socle reste à l'écran", "app.socle", device.currentPackageName)
         rule.runOnUiThread { model.show(Screen.SETTINGS) }
         assertEquals("les réglages sont fermés aux invités", Screen.PLAY, s.screen)
@@ -185,7 +193,7 @@ class RealPhoneTest {
             assertNotNull(probe.active)
         }
         rule.runOnUiThread { model.show(Screen.SPOTIFY) }
-        Thread.sleep(500); shot("spotify")
+        settle(500); shot("spotify")
         announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         wait("la fermeture") { probe.spotifySession == null && probe.active == null }
         track.release()
