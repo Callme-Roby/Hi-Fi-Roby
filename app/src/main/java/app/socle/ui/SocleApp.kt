@@ -1,7 +1,7 @@
 package app.socle.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -152,7 +154,7 @@ private fun BoxWithConstraintsScope.Body(s: SocleState, a: SocleActions, probe: 
             if (!play && !typing) MiniBar(s, a, Modifier.padding(8.dp))
             if (!typing) Nav(s, a, f, Modifier.align(Alignment.CenterHorizontally))
         }
-        val bar = WindowInsets.navigationBars.let { it.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0 }
+        val bar = WindowInsets.navigationBars.let { it.getBottom(LocalDensity.current) > 0 }
         Spacer(Modifier.height(if (bar) 2.dp else 10.dp))
     }
 }
@@ -221,18 +223,24 @@ private fun MiniBar(s: SocleState, a: SocleActions, modifier: Modifier) {
 }
 
 /**
- * Avancée dans le morceau, de 0 à 1. Le lecteur donne sa position quatre fois par seconde :
- * entre deux, on la prolonge à chaque image. En pause, la boucle s'arrête.
+ * Avancée dans le morceau, de 0 à 1. Le lecteur donne sa position quatre fois par seconde : entre deux,
+ * on la prolonge. La ligne avance pixel par pixel : redessiner plus souvent ne se verrait pas et viderait
+ * la batterie. En pause, la boucle s'arrête.
  */
 @Composable
 private fun smoothProgress(s: SocleState): () -> Float {
     var ms by remember { mutableFloatStateOf(s.positionMs.toFloat()) }
+    val pixels = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
     LaunchedEffect(s.track?.id, s.index, s.playing, s.positionMs) {
         val from = s.positionMs
-        ms = from.toFloat()
-        if (s.playing) {
-            val start = withInfiniteAnimationFrameMillis { it }
-            while (true) ms = withInfiniteAnimationFrameMillis { (from + it - start).toFloat() }
+        val start = SystemClock.elapsedRealtime()
+        if (!s.playing) { ms = from.toFloat(); return@LaunchedEffect }
+        val step = (s.durationMs / pixels).toLong().coerceIn(16, 250)
+        while (true) {
+            val now = (from + SystemClock.elapsedRealtime() - start).toFloat()
+            // Un léger retard du lecteur ne fait pas reculer la ligne ; un vrai saut est suivi aussitôt.
+            if (now >= ms || ms - now > 200) ms = now
+            delay(step)
         }
     }
     return { if (s.durationMs > 0) (ms / s.durationMs).coerceIn(0f, 1f) else 0f }
