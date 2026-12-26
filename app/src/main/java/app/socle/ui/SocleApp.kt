@@ -1,6 +1,7 @@
 package app.socle.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,12 +33,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -46,6 +49,7 @@ import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -145,10 +149,7 @@ private fun BoxWithConstraintsScope.Body(s: SocleState, a: SocleActions, probe: 
             BoxWithConstraints(if (play) Modifier.fillMaxWidth() else Modifier.weight(1f).fillMaxWidth()) {
                 PanelContent(s, a, probe, f, max(20.dp, maxWidth / 2 - 280.dp), 16.dp, 12.dp)
             }
-            if (!play && !typing) Mini(
-                s, a, f, bare = false, background = colors().up,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp, bottom = 12.dp).widthIn(max = min(260.dp, full * .8f)),
-            )
+            if (!play && !typing) MiniBar(s, a, Modifier.padding(8.dp))
             if (!typing) Nav(s, a, f, Modifier.align(Alignment.CenterHorizontally))
         }
         val bar = WindowInsets.navigationBars.let { it.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0 }
@@ -191,7 +192,53 @@ private fun PanelContent(s: SocleState, a: SocleActions, probe: SpotifyProbe, f:
     }
 }
 
-/** Petit lecteur condensé : à gauche de la navigation en paysage, au-dessus en portrait. */
+/**
+ * En portrait : barre pleine largeur au-dessus de la navigation. Elle prend sa propre place,
+ * donc les listes s'arrêtent au-dessus d'elle et leur bas reste accessible.
+ */
+@Composable
+private fun MiniBar(s: SocleState, a: SocleActions, modifier: Modifier) {
+    val t = s.track ?: return
+    val c = colors()
+    val progress = smoothProgress(s)
+    Row(
+        modifier.fillMaxWidth().testTag("mini-lecteur").clip(RoundedCornerShape(10.dp)).background(c.up)
+            // Lue au moment de dessiner : la ligne avance sans recalculer l'écran.
+            .drawBehind {
+                val h = 3.dp.toPx()
+                drawRect(c.accent, Offset(0f, size.height - h), Size(size.width * progress(), h))
+            }
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Cover(t, false, Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)))
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(t.title, Type.bold, maxLines = 1)
+            Text(t.artist, Type.small, c.dim, maxLines = 1)
+        }
+        IconButton(if (s.playing) Icons.pause else Icons.play, if (s.playing) "Pause" else "Lecture", size = 48.dp, iconSize = 28.dp) { a.playPause() }
+    }
+}
+
+/**
+ * Avancée dans le morceau, de 0 à 1. Le lecteur donne sa position quatre fois par seconde :
+ * entre deux, on la prolonge à chaque image. En pause, la boucle s'arrête.
+ */
+@Composable
+private fun smoothProgress(s: SocleState): () -> Float {
+    var ms by remember { mutableFloatStateOf(s.positionMs.toFloat()) }
+    LaunchedEffect(s.track?.id, s.index, s.playing, s.positionMs) {
+        val from = s.positionMs
+        ms = from.toFloat()
+        if (s.playing) {
+            val start = withInfiniteAnimationFrameMillis { it }
+            while (true) ms = withInfiniteAnimationFrameMillis { (from + it - start).toFloat() }
+        }
+    }
+    return { if (s.durationMs > 0) (ms / s.durationMs).coerceIn(0f, 1f) else 0f }
+}
+
+/** En paysage : petit lecteur condensé, à gauche de la navigation. */
 @Composable
 private fun Mini(s: SocleState, a: SocleActions, f: Frame, bare: Boolean, background: Color, modifier: Modifier) {
     val t = s.track ?: return
@@ -217,7 +264,7 @@ private fun Nav(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
         Triple(Screen.SETTINGS, Icons.navSettings, "Réglages"),
     )
     val c = colors()
-    Row(modifier.widthIn(max = if (f.compact) 480.dp else 520.dp).fillMaxWidth().padding(if (f.compact) PaddingValues(6.dp, 0.dp) else PaddingValues(8.dp, 4.dp))) {
+    Row(modifier.testTag("navigation").widthIn(max = if (f.compact) 480.dp else 520.dp).fillMaxWidth().padding(if (f.compact) PaddingValues(6.dp, 0.dp) else PaddingValues(8.dp, 4.dp))) {
         for ((screen, icon, label) in items) {
             val on = s.screen == screen || screen == Screen.SETTINGS && s.screen == Screen.SPOTIFY
             val tap = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on, role = Role.Tab) { a.show(screen) }

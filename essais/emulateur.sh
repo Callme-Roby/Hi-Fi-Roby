@@ -25,21 +25,33 @@ adb logcat -c
 adb shell am start -W -n app.socle/.MainActivity
 sleep 8
 # Touche le bouton de lecture, comme une personne.
-adb shell uiautomator dump /sdcard/ecran.xml > /dev/null
-adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
-read -r x y < <(python3 - <<'PY'
-import re
+toucher() { # par description ou par texte
+  adb shell uiautomator dump /sdcard/ecran.xml > /dev/null
+  adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
+  local x y
+  read -r x y < <(python3 - "$1" "$2" <<'PY'
+import re, sys
 s = open("resultats/ecran.xml", encoding="utf-8").read()
-m = re.search(r'content-desc="Lecture"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s)
+m = re.search(rf'<node[^>]* {sys.argv[1]}="{sys.argv[2]}"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', s)
 a, b, c, d = map(int, m.groups()) if m else (0, 0, 0, 0)
 print((a + c) // 2, (b + d) // 2)
 PY
 )
-echo "Bouton de lecture : $x $y"
-adb shell input tap "$x" "$y"
+  echo "Touche $2 : $x $y"
+  adb shell input tap "$x" "$y"
+}
+toucher content-desc Lecture
 sleep 5
 adb exec-out screencap -p > resultats/apk-final.png
 adb shell dumpsys media_session > resultats/session.txt
+
+# Mini-lecteur en portrait : la ligne avance en lecture et s'arrête en pause.
+toucher text File
+sleep 1
+python3 essais/barre.py lecture || { echo "La ligne n'avance pas"; ok=0; }
+toucher content-desc Pause
+sleep 1
+python3 essais/barre.py pause || { echo "La ligne bouge en pause"; ok=0; }
 adb logcat -d > resultats/journal-apk-final.txt
 if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|state=PlaybackState \{state=(PLAYING\(3\)|3)'; then
   echo "L'APK final ne joue pas"; grep -E 'state=' resultats/session.txt; ok=0

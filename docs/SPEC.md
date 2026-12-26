@@ -8,7 +8,13 @@ Reprend les décisions de Roby pendant la maquette. En cas de doute, la maquette
 - Fond en dégradé, nom de l'enceinte Bluetooth en haut à gauche, dans la couleur d'accent.
 - Sélecteur Pochette / Visuel centré au-dessus de la pochette.
 - Source du son (logo et nom, ou picto téléphone) en bas à gauche de la pochette.
-- Hors de l'écran Lecture, un petit lecteur condensé (mini pochette, nom, lecture/pause) est à gauche de la navigation. Il ne doit jamais décaler la navigation. En portrait, il est centré au-dessus.
+- Hors de l'écran Lecture, un petit lecteur condensé (mini pochette, nom, lecture/pause) est à gauche de la navigation. Il ne doit jamais décaler la navigation.
+- En portrait, ce lecteur devient une barre pleine largeur. Cette consigne remplace la maquette :
+  - Place : 8 dp de marge à gauche et à droite, 8 dp au-dessus de la navigation. Fond #36373A, coins de 10 dp, marge intérieure de 8 dp.
+  - Contenu : pochette de 44 dp (coins de 6 dp), titre en gras (16 sp) et artiste (14 sp, #B4B4B2) sur une ligne chacun, coupés par « … », puis lecture/pause à droite (zone de 48 dp, icône de 28 dp).
+  - Ligne de progression de 3 dp, collée en bas de la barre, dans la couleur d'accent : 0 % au début du morceau, 100 % à la fin. Elle suit les coins arrondis, avance de façon fluide, s'arrête en pause, et n'est qu'indicative.
+  - La barre reste masquée sur l'écran Lecture, et le bas des listes reste accessible en défilant.
+  - En paysage, le lecteur reste compact, sans ligne de progression.
 
 ## Lecture
 - Titre, artiste, barre de progression, aléatoire, précédent, lecture/pause, suivant, répéter, volume.
