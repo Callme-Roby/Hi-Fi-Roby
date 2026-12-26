@@ -137,7 +137,15 @@ class RealPhoneTest {
 
     private fun type(code: String) { for (k in code) { rule.onNodeWithText(k.toString()).performClick() } }
 
-    @Test fun soiree() {
+    /** Quoi qu'il arrive, l'épinglage est retiré : sinon Android refuse de fermer l'appli et l'erreur d'origine est masquée. */
+    @Test fun soiree() = try { party() } catch (e: Throwable) {
+        runCatching { shot("echec") }
+        throw e
+    } finally {
+        rule.runOnUiThread { Kiosk.unpin(rule.activity) }
+    }
+
+    private fun party() {
         rule.runOnUiThread { model.maxVolume(50); model.volume(100); model.show(Screen.PARTY) }
         rule.onNodeWithText("Verrouiller").performScrollTo().performClick()
         type("1234"); wait("la confirmation du code") { s.pinMode == PinMode.CONFIRM }

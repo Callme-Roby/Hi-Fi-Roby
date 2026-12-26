@@ -12,11 +12,19 @@ adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd notification allow_dnd app.socle || true
 adb logcat -c
-adb shell am instrument -w app.socle.test/androidx.test.runner.AndroidJUnitRunner | tee resultats/essais.txt
+# Un essai à la fois, limité dans le temps : un blocage n'empêche pas les suivants.
+ok=1
+for essai in lectureFileEtRecherche visuelChrome soiree egaliseurSurUneAutreSession; do
+  echo "== Essai $essai"
+  timeout 150 adb shell am instrument -w -e class "app.socle.RealPhoneTest#$essai" \
+    app.socle.test/androidx.test.runner.AndroidJUnitRunner > resultats/essai.txt || echo "Essai $essai arrêté ou bloqué"
+  grep -vE '^\s+at (java|android|androidx|kotlin|kotlinx|org\.junit)' resultats/essai.txt
+  grep -q '^OK (' resultats/essai.txt || ok=0
+  adb shell am task lock stop > /dev/null 2>&1
+  adb shell am force-stop app.socle
+done
 adb logcat -d > resultats/journal.txt
 adb pull /sdcard/Android/data/app.socle/files/captures resultats/ || true
-ok=1
-grep -q '^OK (' resultats/essais.txt || ok=0
 
 # L'APK compressé, celui qui sera installé : il doit démarrer et jouer.
 adb uninstall app.socle.test; adb uninstall app.socle
