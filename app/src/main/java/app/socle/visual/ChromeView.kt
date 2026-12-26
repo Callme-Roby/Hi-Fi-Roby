@@ -6,7 +6,6 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
-import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES20
 import android.os.SystemClock
@@ -137,7 +136,7 @@ class ChromeView(context: Context, private val onFailure: () -> Unit) : TextureV
                 display,
                 intArrayOf(
                     EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-                    EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR or EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
+                    EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_NONE,
                 ), 0, found, 0, 1, n, 0,
             )
             config = checkNotNull(found[0]) { "eglChooseConfig" }

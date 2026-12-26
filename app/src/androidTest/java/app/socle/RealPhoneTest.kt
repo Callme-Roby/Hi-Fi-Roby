@@ -58,7 +58,10 @@ class RealPhoneTest {
 
     private fun shot(name: String) {
         val dir = context.getExternalFilesDir("captures")!!
-        ui.takeScreenshot()?.let { b -> File(dir, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 90, it) } }
+        ui.takeScreenshot()?.let { b ->
+            val small = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), b.width / 2, b.height / 2, true)
+            File(dir, "$name.jpg").outputStream().use { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }
+        }
     }
 
     private fun tap(label: String) = rule.onNodeWithContentDescription(label).performClick()
