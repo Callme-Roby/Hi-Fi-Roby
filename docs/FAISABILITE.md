@@ -1,0 +1,42 @@
+# Faisabilité
+
+Recherches du 26 décembre 2026. Rien n'a encore été testé sur un téléphone. Revérifier les règles des services avant de s'en servir.
+
+## Verrouillage (risque moyen)
+- Le mode « lock task » masque Accueil, applis récentes et notifications, et empêche d'ouvrir une autre appli.
+  https://developer.android.com/work/dpc/dedicated-devices/lock-task-mode
+- Il exige que l'appli soit propriétaire de l'appareil (device owner), via `adb shell dpm set-device-owner`.
+- Android refuse tant qu'il reste des comptes (Google, etc.) sur le téléphone. Il faut les retirer avant.
+- Sans device owner, `startLockTask()` lance l'épinglage d'écran, que l'utilisateur peut quitter.
+- À décider avec Roby : téléphone dédié, ou épinglage simple sur son téléphone principal. Ne jamais lancer la commande device owner sans son accord explicite.
+
+## Égaliseur sur Spotify (risque élevé, à tester en premier)
+- Spotify joue le son lui-même. Socle doit accrocher un effet (`Equalizer`, `DynamicsProcessing`) à sa session audio.
+- Le numéro de session arrive par `ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION`. Un développeur d'égaliseurs juge Spotify fiable là-dessus :
+  https://community.spotify.com/t5/Spotify-for-Developers/Request-Maintain-Proper-Audio-Session-ID-Support-for-Android/td-p/7234492
+- Un autre fil signale que la session n'est plus détectée :
+  https://community.spotify.com/t5/Android/Equalizer-and-system-audio-effects-not-working/td-p/7299118
+- L'effet global (session 0) est obsolète et dépend du téléphone.
+- Plan B : ouvrir l'égaliseur du système, et garder celui de Socle pour les fichiers locaux.
+
+## Spotify
+- App Remote pilote l'appli Spotify installée. Compte gratuit : playlists en aléatoire. Choisir un titre précis : Premium.
+  https://spotify.github.io/android-sdk/app-remote-lib/
+- Web API (playlists, recherche), niveau Personal : le propriétaire de l'appli doit être Premium, plus cinq utilisateurs au maximum, usage non commercial.
+  https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers
+- Interdits : mixer ou superposer les morceaux, les synchroniser avec de la vidéo.
+  https://developer.spotify.com/policy
+  Les boucles vidéo sont donc à réserver aux fichiers personnels.
+- Spotify demande de ne rien poser sur la pochette. La pastille de source y est aujourd'hui : à déplacer si l'appli est diffusée.
+  https://developer.spotify.com/documentation/design
+- Les vidéos Canvas ne sont pas proposées par l'API.
+
+## Deezer, SoundCloud, YouTube Music
+- Deezer n'accepte plus de nouvelles applis et son portail développeur fermerait en janvier 2027.
+  https://github.com/zabe40/musicbrainz-userscripts/issues/43
+- Piste pour les trois : `MediaSessionManager` avec l'accès aux notifications, pour lire titre et pochette et piloter pause et suivant. À tester.
+- Playlists de SoundCloud et YouTube Music : non vérifié.
+
+## Logos
+- Celui de SoundCloud semble être l'ancienne version : le kit officiel demande le nuage à 7 barres.
+  https://soundcloud.com/company/media-kit/
