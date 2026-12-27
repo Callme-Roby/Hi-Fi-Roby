@@ -43,6 +43,7 @@ object Guard {
 
     private val handler = Handler(Looper.getMainLooper())
     private var turn = 0
+    private var coverAt = COVER
     private var running = false
     private val step = Runnable { step() }
 
@@ -53,8 +54,19 @@ object Guard {
             if (running) { running = false; handler.removeCallbacks(step) }
             service?.uncover()
         } else if (!running && service != null) {
-            running = true; turn = 0; handler.post(step)
+            running = true; turn = 0; coverAt = COVER; handler.post(step)
         }
+    }
+
+    /**
+     * On a touché l'écran de garde. On le retire quatre secondes : si c'est une question d'Android qui attend
+     * dessous (l'aide « plein écran », par exemple), il faut pouvoir y répondre.
+     */
+    internal fun touched() {
+        val s = service ?: return
+        s.uncover()
+        if (resumed) s.back() else s.bringBack()
+        turn = 1; coverAt = 28
     }
 
     private fun step() {
@@ -74,10 +86,12 @@ object Guard {
             else -> if (turn % 6 == 0) s.closePanels()
         }
         // Le téléphone résiste : on couvre l'écran plutôt que de laisser le reste accessible.
-        if (turn == 8) s.cover()
+        if (turn == coverAt) s.cover()
         turn++
         handler.postDelayed(step, if (turn > 30) 1000 else 150)
     }
+
+    private const val COVER = 8
 }
 
 class GuardService : AccessibilityService() {
@@ -124,7 +138,7 @@ class GuardService : AccessibilityService() {
             setTextColor(0xFFFFFFFF.toInt())
             setBackgroundColor(0xFF17181A.toInt())
             gravity = Gravity.CENTER
-            setOnClickListener { back(); bringBack() }
+            setOnClickListener { Guard.touched() }
         }
         val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,

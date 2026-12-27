@@ -51,7 +51,10 @@ adb logcat -c
 adb shell am start -W -n app.socle/.MainActivity
 sleep 8
 toucher() { # par description ou par texte
-  adb shell uiautomator dump /sdcard/ecran.xml > /dev/null
+  local essai
+  for essai in 1 2 3; do
+  adb shell rm -f /sdcard/ecran.xml
+  dit=$(adb shell uiautomator dump /sdcard/ecran.xml 2>&1)
   adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
   read -r x y < <(python3 - "$1" "$2" <<'PY'
 import re, sys
@@ -61,11 +64,13 @@ a, b, c, d = map(int, m.groups()) if m else (0, 0, 0, 0)
 print((a + c) // 2, (b + d) // 2)
 PY
 )
+  [ "$x" -gt 0 ] && break; echo "Touche introuvable, $2 : $dit" | head -2; sleep 1
+  done
   echo "Touche $2 : $x $y"
   adb shell input tap "$x" "$y"
 }
 # Tout se passe avec le mini-lecteur en portrait : sa ligne avance en lecture et s'arrête en pause.
-for i in 1 2 3; do toucher text File; [ "$x" -gt 0 ] && break; sleep 3; done
+toucher text File
 sleep 2
 toucher content-desc Lecture
 sleep 2
@@ -76,9 +81,8 @@ adb shell input tap "$x" "$y"
 sleep 1
 python3 essais/barre.py pause || { echo "La ligne bouge en pause"; ok=0; }
 
-# La garde de la soirée, seule : on refuse l'épinglage, puis on essaie toutes les sorties.
-adb shell settings put secure enabled_accessibility_services app.socle/app.socle.party.GuardService
-adb shell settings put secure accessibility_enabled 1
+devant() { adb shell dumpsys window | grep mCurrentFocus | tail -1; }
+# La garde de la soirée, seule : on retire l'épinglage, puis on essaie toutes les sorties.
 toucher text Soirée; sleep 1
 toucher text Verrouiller; sleep 1
 for tour in 1 2; do
@@ -86,15 +90,19 @@ for tour in 1 2; do
 done
 sleep 2
 adb exec-out screencap -p > resultats/demande.png
-adb shell input keyevent BACK; sleep 1 # ferme la demande d'épinglage sans accepter
-for bouton in "No, thanks" "No thanks" "NO THANKS" "Got it" "GOT IT"; do
-  adb shell uiautomator dump /sdcard/ecran.xml > /dev/null; adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
-  grep -qF "text=\"$bouton\"" resultats/ecran.xml && toucher text "$bouton" && sleep 1
+adb shell am task lock stop; sleep 1
+# L'aide « plein écran » d'Android, la première fois.
+for i in 1 2 3 4; do
+  devant | grep -q 'app.socle/' && break
+  toucher text "[Gg][Oo][Tt] [Ii][Tt]"; sleep 2
+  adb shell am task lock stop
 done
 echo "Épinglage : $(adb shell dumpsys activity activities | grep -oE 'mLockTaskModeState=[A-Z]+' | head -1)"
 adb exec-out screencap -p > resultats/verrou.png
+# Activée seulement ici : l'outil qui lit les boutons coupe les services d'accessibilité.
+adb shell settings put secure enabled_accessibility_services app.socle/app.socle.party.GuardService
+adb shell settings put secure accessibility_enabled 1
 sleep 21 # au-delà, la garde n'attend plus de réponse à la demande d'épinglage
-devant() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
 garde() { # nom, commande
   adb shell "$2"
   local t; for t in 1 2 3 4 5 6 7 8; do sleep .5; devant | grep -q 'app.socle/' && break; done

@@ -68,7 +68,7 @@ fun PartyScreen(s: SocleState, a: SocleActions) {
             Toggle(g.exit, "Les invités peuvent sortir de l'application") { a.guests { it.copy(exit = !it.exit) } }
         }
         GroupTitle("Pendant la soirée", Modifier.padding(top = 16.dp))
-        SettingRow("Bloquer les notifications", if (g.dnd && !s.mayBlockNotifications) "Autorisation à donner dans Android" else null) {
+        SettingRow("Bloquer les notifications", if (g.dnd && !s.mayBlockNotifications) "À autoriser dans Android" else null) {
             if (g.dnd && !s.mayBlockNotifications) TextAction("Autoriser") { a.allowNotificationBlock() }
             Toggle(g.dnd, "Bloquer les notifications") { a.guests { it.copy(dnd = !it.dnd) } }
         }
