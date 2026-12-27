@@ -110,7 +110,8 @@ private fun Square(s: SocleState, a: SocleActions, f: Frame, side: Dp) {
             .clip(shape).background(Color(0xFF0E0F10)),
     ) {
         if (s.visual) Visual(s, a) else Cover(s.track, true, Modifier.fillMaxSize())
-        Row(
+        // Spotify demande de ne rien poser sur ses pochettes : la source est alors indiquée près du titre.
+        if (!s.onSpotify) Row(
             Modifier.align(Alignment.BottomStart).padding(12.dp).height(44.dp).background(Color(0xBB000000), CircleShape)
                 .padding(start = 8.dp, end = 16.dp).semantics(mergeDescendants = true) { contentDescription = "Lecture depuis" },
             Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
@@ -118,7 +119,7 @@ private fun Square(s: SocleState, a: SocleActions, f: Frame, side: Dp) {
             Box(Modifier.size(28.dp).background(Color(0xFFF2EAD8), CircleShape), Alignment.Center) { Icon(Icons.phoneBold, Color(0xFF17120A), 16.dp) }
             Text("Téléphone", Type.smallBold)
         }
-        if (s.visual && !s.locked && s.track != null) {
+        if (s.visual && !s.locked && s.track != null && !s.onSpotify) {
             val clip = s.clip != null
             Row(
                 Modifier.align(Alignment.BottomEnd).padding(12.dp).height(44.dp).clip(CircleShape).background(Color(0xBB000000))
@@ -166,19 +167,20 @@ private fun Visual(s: SocleState, a: SocleActions) {
 fun PlayPanel(s: SocleState, a: SocleActions, f: Frame) {
     val c = colors()
     val t = s.track
-    if (t == null) return Empty(s, a)
+    if (t == null) return if (s.onSpotify) SpotifyEmpty(s, a) else Empty(s, a)
     Column {
         val vmin = LocalConfiguration.current.run { minOf(screenWidthDp, screenHeightDp) }
         Text(t.title, Type.title(if (f.compact) 28 else (vmin * .05f).toInt().coerceIn(30, 48)), maxLines = 2)
         Text(t.artist, Type.of(18), c.dim, maxLines = 1)
+        if (s.onSpotify) SpotifyBadge(s, Modifier.padding(top = if (f.compact) 2.dp else 8.dp))
     }
-    val blocked = s.skipBlocked
+    val can = s.can
     Box(Modifier.fillMaxWidth().height(53.dp)) {
         var drag by remember { mutableStateOf<Float?>(null) }
         val total = s.durationMs.coerceAtLeast(1)
         val at = drag ?: s.positionMs.toFloat().coerceAtMost(total.toFloat())
         Slider(
-            at, 0f..total.toFloat(), "Position dans le morceau", Modifier.fillMaxWidth(), enabled = !blocked && s.durationMs > 0,
+            at, 0f..total.toFloat(), "Position dans le morceau", Modifier.fillMaxWidth(), enabled = can.seek && s.durationMs > 0,
             description = "${clock(at.toLong())} sur ${clock(s.durationMs)}",
             onDone = { drag = null; a.seek(it.toLong()) },
         ) { drag = it }
@@ -187,15 +189,16 @@ fun PlayPanel(s: SocleState, a: SocleActions, f: Frame) {
             Text(clock(s.durationMs), Type.digits, c.dim)
         }
     }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Mode(Icons.shuffle, "Lecture aléatoire", s.settings.shuffle, !blocked) { a.shuffle() }
-        IconButton(Icons.previous, "Morceau précédent", 52.dp, 28.dp, enabled = !blocked) { a.previous() }
+    // Compte gratuit : trois boutons, sans les réglages que Spotify réserve à Premium.
+    Row(Modifier.fillMaxWidth(), if (s.fullControls) Arrangement.SpaceBetween else Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+        if (s.fullControls) Mode(Icons.shuffle, "Lecture aléatoire", s.shuffling, can.shuffle) { a.shuffle() }
+        IconButton(Icons.previous, "Morceau précédent", 52.dp, 28.dp, enabled = can.previous) { a.previous() }
         IconButton(
             if (s.playing) Icons.pause else Icons.play, if (s.playing) "Pause" else "Lecture",
             if (f.compact) 60.dp else 76.dp, 36.dp, c.on, background = c.accent,
         ) { a.playPause() }
-        IconButton(Icons.next, "Morceau suivant", 52.dp, 28.dp, enabled = !blocked) { a.next() }
-        Mode(Icons.repeat, "Répéter ce morceau", s.settings.repeatOne, !blocked) { a.repeat() }
+        IconButton(Icons.next, "Morceau suivant", 52.dp, 28.dp, enabled = can.next) { a.next() }
+        if (s.fullControls) Mode(Icons.repeat, "Répéter ce morceau", s.repeating, can.repeat) { a.repeat() }
     }
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Icon(Icons.volume, c.ink)

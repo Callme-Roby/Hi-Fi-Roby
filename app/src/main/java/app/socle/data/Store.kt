@@ -15,6 +15,8 @@ data class Guests(
     val dnd: Boolean = true,
 )
 
+enum class Source { PHONE, SPOTIFY }
+
 /** Tous les réglages gardés d'une fois sur l'autre. Valeurs de départ : celles de la maquette. */
 @Serializable
 data class Settings(
@@ -34,6 +36,10 @@ data class Settings(
     val theme: String = "",
     val guests: Guests = Guests(),
     val maxVolume: Int = 75,
+    /** D'où vient la musique : les fichiers du téléphone, ou l'appli Spotify. */
+    val source: Source = Source.PHONE,
+    /** Identifiant créé par l'hôte sur le site développeur de Spotify. Il ne quitte pas le téléphone. */
+    val spotifyClientId: String = "",
     val playlistId: String = "",
     val playlistName: String = "",
     /** Fichiers ajoutés à la main, un par un. */

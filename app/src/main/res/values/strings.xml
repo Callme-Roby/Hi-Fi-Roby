@@ -2,4 +2,5 @@
     <string name="app_name">Socle</string>
     <string name="garde_nom">Socle, garde de la soirée</string>
     <string name="garde_description">Pendant le mode soirée, ramène Socle à l\'écran si quelqu\'un ouvre les notifications, les réglages rapides ou une autre appli. Ne lit rien de ce qui est affiché. Ne fait rien en dehors du mode soirée.</string>
+    <string name="spotify_acces">Socle, contrôle de Spotify</string>
 </resources>

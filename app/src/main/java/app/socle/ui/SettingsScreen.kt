@@ -40,6 +40,7 @@ import app.socle.R
 import app.socle.Screen
 import app.socle.SocleActions
 import app.socle.SocleState
+import app.socle.data.Source
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -84,10 +85,17 @@ fun SettingsScreen(s: SocleState, a: SocleActions) {
 
     Column {
         GroupTitle("Application de musique", Modifier.padding(top = 14.dp))
-        Source("Téléphone", "Tes propres fichiers, avec tous les réglages", null, true)
-        Source("Spotify", "Pas encore branché. Prévu en version 2 : playlists, recherche, lecture", R.drawable.logo_spotify, false)
+        SourceRow("Téléphone", "Tes propres fichiers, avec tous les réglages", null, !s.onSpotify) { a.source(Source.PHONE) }
+        SourceRow(
+            "Spotify", if (!s.spotify.installed) "L'appli Spotify n'est pas installée" else if (s.onSpotify) s.spotify.account.label else "Socle pilote l'appli Spotify, compte gratuit ou Premium",
+            R.drawable.logo_spotify, s.onSpotify,
+        ) { a.source(Source.SPOTIFY); a.show(Screen.LINK) }
+        if (s.onSpotify) SettingRow(
+            "Connexion à Spotify", "Accès, type de compte, identifiant",
+            modifier = Modifier.clickable(role = Role.Button) { a.show(Screen.LINK) },
+        ) { Icon(Icons.forward, c.dim) }
         for ((n, l) in listOf("Deezer" to R.drawable.logo_deezer, "SoundCloud" to R.drawable.logo_soundcloud, "YouTube Music" to R.drawable.logo_youtube)) {
-            Source(n, "Pas encore branché", l, false)
+            SourceRow(n, "Pas encore branché", l, false, null)
         }
     }
 
@@ -110,9 +118,10 @@ private fun Swatch(name: String, on: Boolean, fill: Modifier, onClick: () -> Uni
 }
 
 @Composable
-private fun Source(name: String, detail: String, logo: Int?, on: Boolean) {
+private fun SourceRow(name: String, detail: String, logo: Int?, on: Boolean, choose: (() -> Unit)?) {
     val c = colors()
-    SettingRow(name, detail, enabled = on) {
+    val pick = if (choose == null) Modifier else Modifier.selectable(on, role = Role.RadioButton, onClick = choose)
+    SettingRow(name, detail, modifier = pick, enabled = choose != null) {
         if (logo != null) Image(painterResource(logo), null, Modifier.size(28.dp))
         Box(Modifier.size(24.dp).border(if (on) 7.dp else 2.dp, if (on) c.accent else c.dim, CircleShape))
     }

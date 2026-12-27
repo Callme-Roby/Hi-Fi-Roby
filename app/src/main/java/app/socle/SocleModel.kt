@@ -28,10 +28,14 @@ import app.socle.data.Presets
 import app.socle.data.Profile
 import app.socle.data.SavedQueue
 import app.socle.data.Settings
+import app.socle.data.Source
 import app.socle.data.Track
 import app.socle.party.Guard
 import app.socle.party.Kiosk
 import app.socle.party.PartyLock
+import app.socle.spotify.Item
+import app.socle.spotify.SpotifyControl
+import app.socle.spotify.SpotifyListener
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -54,6 +58,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     var activity: Activity? = null
     var pickers: Pickers? = null
 
+    private val spotify = SpotifyControl(app, state.spotify, viewModelScope, ::say, ::readSpotify)
     private val audio = SystemAudio(app, { state.volume = it }, { state.output = it })
     private val future: ListenableFuture<MediaController>
     private var player: MediaController? = null
@@ -68,6 +73,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         state.hasCode = party.hasCode
         applyGuard()
         applySound()
+        covers.spotify = spotify::image
         audio.start()
         applyCap()
         future = MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
@@ -86,7 +92,8 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         viewModelScope.launch {
             while (isActive) {
                 delay(250)
-                player?.takeIf { it.isPlaying }?.let(::readPosition)
+                if (state.onSpotify) state.spotify.now?.let { state.positionMs = it.position() }
+                else player?.takeIf { it.isPlaying }?.let(::readPosition)
                 if (state.locked) state.pinned = Kiosk.pinned(app)
                 state.guarded = Guard.on
             }
@@ -96,6 +103,8 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
 
     override fun onCleared() {
         saveQueue()
+        covers.spotify = null
+        spotify.stop()
         audio.stop()
         MediaController.releaseFuture(future)
     }
@@ -110,7 +119,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     override fun show(screen: Screen) {
         if (state.locked) when {
             screen == Screen.PARTY -> return ask(PinMode.OUT)
-            screen == Screen.SETTINGS || screen == Screen.SPOTIFY -> return say("Réglages réservés à l'hôte")
+            screen == Screen.SETTINGS || screen == Screen.SPOTIFY || screen == Screen.LINK -> return say("Réglages réservés à l'hôte")
             screen == Screen.SOUND && !state.settings.guests.eq -> return say("L'hôte a bloqué l'égaliseur")
         }
         state.screen = screen
@@ -133,6 +142,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         state.allowed = socle.library.allowed()
         state.mayBlockNotifications = Kiosk.mayBlockNotifications(socle)
         state.volume = audio.percent()
+        if (state.onSpotify) spotify.start(clientId) else spotify.look()
         if (scan?.isActive == true) return
         scan = viewModelScope.launch {
             state.scanning = !libraryReady
@@ -165,6 +175,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     }
 
     override fun toggleClip() {
+        if (state.onSpotify) return
         val t = state.track ?: return
         if (state.clip != null) edit { it.copy(clips = it.clips - t.id) } else pickers?.video()
     }
@@ -240,6 +251,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
 
     private fun readPlayback() {
         val p = player ?: return
+        if (state.onSpotify) return
         // « En lecture » dès l'appui, même pendant le court chargement du fichier.
         state.playing = p.playWhenReady && p.playbackState != Player.STATE_ENDED && p.playbackState != Player.STATE_IDLE &&
             p.playbackSuppressionReason == Player.PLAYBACK_SUPPRESSION_REASON_NONE
@@ -286,6 +298,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     }
 
     override fun playPause() {
+        if (state.onSpotify) return spotify.playPause()
         val p = player ?: return
         if (p.mediaItemCount == 0) return show(Screen.QUEUE)
         if (state.playing) p.pause() else start(p)
@@ -296,14 +309,18 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     }
 
     override fun next() {
+        if (refuseChoice()) return
+        if (state.onSpotify) return spotify.next()
         val p = player ?: return
-        if (refuseChoice() || p.mediaItemCount == 0) return
+        if (p.mediaItemCount == 0) return
         jumpNext(p)
     }
 
     override fun previous() {
+        if (refuseChoice()) return
+        if (state.onSpotify) return spotify.previous()
         val p = player ?: return
-        if (refuseChoice() || p.mediaItemCount == 0) return
+        if (p.mediaItemCount == 0) return
         when {
             p.currentPosition > 4000 -> p.seekTo(0)
             p.hasPreviousMediaItem() -> p.seekToPreviousMediaItem()
@@ -314,11 +331,22 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     override fun seek(ms: Long) {
         if (state.skipBlocked) return
         state.positionMs = ms
-        player?.seekTo(ms)
+        if (state.onSpotify) spotify.seek(ms) else player?.seekTo(ms)
     }
 
-    override fun shuffle() { if (!refuseChoice()) { edit { it.copy(shuffle = !it.shuffle) }; applyModes() } }
-    override fun repeat() { if (!refuseChoice()) { edit { it.copy(repeatOne = !it.repeatOne) }; applyModes() } }
+    override fun shuffle() {
+        if (refuseChoice()) return
+        if (state.onSpotify) return spotify.shuffle()
+        edit { it.copy(shuffle = !it.shuffle) }
+        applyModes()
+    }
+
+    override fun repeat() {
+        if (refuseChoice()) return
+        if (state.onSpotify) return spotify.repeat()
+        edit { it.copy(repeatOne = !it.repeatOne) }
+        applyModes()
+    }
 
     override fun volume(percent: Int) {
         audio.set(percent)
@@ -370,7 +398,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     private fun editSound(change: (Settings) -> Settings) { edit(change); applySound() }
 
     private fun followGenre() {
-        if (!state.settings.auto) return
+        if (!state.settings.auto || state.onSpotify) return
         val g = Presets.genres.find { it.name == state.track?.genre } ?: return
         editSound { it.copy(eq = g.gains, preset = g.name) }
     }
@@ -609,9 +637,83 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         s.copy(theme = name, color = app.socle.ui.Themes.find { it.name == name }!!.accent)
     }
 
+    // ---- Spotify
+
+    private val clientId get() = state.settings.spotifyClientId.ifEmpty { BuildConfig.SPOTIFY_CLIENT_ID }
+
+    override fun source(source: Source) {
+        if (source == state.settings.source) return
+        if (source == Source.SPOTIFY) {
+            player?.pause()
+            edit { it.copy(source = source) }
+            state.playing = false
+            state.positionMs = 0
+            state.durationMs = 0
+            spotify.start(clientId)
+        } else {
+            spotify.pause()
+            spotify.stop()
+            edit { it.copy(source = source) }
+            readPlayback()
+        }
+    }
+
+    private fun readSpotify() {
+        if (!state.onSpotify) return
+        val now = state.spotify.now
+        state.playing = now?.playing == true
+        state.durationMs = now?.track?.durationMs ?: 0
+        state.positionMs = now?.position() ?: 0
+    }
+
+    private fun refuseExit(): Boolean {
+        if (state.exitBlocked) say("Sortie bloquée par l'hôte")
+        return state.exitBlocked
+    }
+
+    override fun searchSpotify(query: String) {
+        if (refuseExit() || refuseChoice()) return
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("spotify:search:" + Uri.encode(query.trim()))).setPackage(SpotifyProbe.SPOTIFY)
+        launch(i, "Spotify ne s'est pas ouvert")
+    }
+
+    override fun allowSpotifyControl() {
+        val name = ComponentName(socle, SpotifyListener::class.java).flattenToString()
+        val direct = Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS")
+            .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", name)
+        if (runCatching { activity!!.startActivity(direct) }.isFailure)
+            launch(Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS), "Cherche « Accès aux notifications » dans les réglages du téléphone")
+    }
+
+    override fun connectSpotify(clientId: String) {
+        val id = clientId.trim()
+        if (!Regex("[0-9a-fA-F]{32}").matches(id)) return say("L'identifiant fait 32 caractères, chiffres et lettres de a à f")
+        edit { it.copy(spotifyClientId = id) }
+        spotify.connect(id, ask = true)
+    }
+
+    override fun disconnectSpotify() {
+        edit { it.copy(spotifyClientId = "") }
+        spotify.stop()
+        if (state.onSpotify) spotify.start(this.clientId)
+    }
+
+    override fun copy(what: String, text: String) {
+        socle.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(what, text))
+        say("$what : copié")
+    }
+
+    override fun reloadSpotify() = spotify.load()
+    override fun openItem(item: Item) { if (!refuseChoice()) spotify.open(item) }
+    override fun closeItem() = spotify.closeItem()
+    override fun playOpened() { if (!refuseChoice()) spotify.playAll() }
+    override fun playOpenedAt(index: Int) { if (!refuseChoice()) spotify.playAt(index) }
+    override fun enqueueItem(item: Item) { if (!refuseChoice()) { spotify.enqueue(item); say("Ajouté à la file de Spotify") } }
+
     // ---- Test Spotify
 
     override fun openSpotify() {
+        if (refuseExit()) return
         player?.pause()
         val i = socle.packageManager.getLaunchIntentForPackage(SpotifyProbe.SPOTIFY)
             ?: return say("Spotify n'est pas installé")

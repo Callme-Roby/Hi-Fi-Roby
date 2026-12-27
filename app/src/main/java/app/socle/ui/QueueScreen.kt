@@ -139,7 +139,7 @@ fun QueueScreen(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier, pa
                 // Le sélecteur de fichiers est une autre appli : inaccessible quand la sortie est bloquée.
                 if (!s.locked || s.settings.guests.skip && s.settings.guests.exit) Cta("Ajouter ma musique", Icons.plus) { a.addFiles() }
                 Text(
-                    "Ces playlists sont faites à partir des fichiers de ton téléphone. Celles de Spotify arriveront en version 2.",
+                    "Ces playlists sont faites à partir des fichiers de ton téléphone. Pour celles de Spotify, choisis Spotify dans Réglages.",
                     Type.small, c.dim,
                 )
             }
@@ -148,7 +148,7 @@ fun QueueScreen(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier, pa
 }
 
 @Composable
-private fun TrackRow(t: Track, on: Boolean, modifier: Modifier, end: @Composable () -> Unit) {
+internal fun TrackRow(t: Track, on: Boolean, modifier: Modifier, end: @Composable () -> Unit) {
     val c = colors()
     Row(modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
         Cover(t, false, Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)))
@@ -175,16 +175,16 @@ private fun PlaylistCard(p: Playlist, on: Boolean, modifier: Modifier, onClick: 
 }
 
 @Composable
-private fun Search(value: String, onChange: (String) -> Unit, modifier: Modifier, onDone: () -> Unit) {
+internal fun Search(value: String, onChange: (String) -> Unit, modifier: Modifier, hint: String = "Chercher un titre ou un artiste", onDone: () -> Unit) {
     val c = colors()
     BasicTextField(
         value, onChange,
-        modifier.fillMaxWidth().height(48.dp).background(c.soft, CircleShape).semantics { contentDescription = "Chercher un titre ou un artiste" },
+        modifier.fillMaxWidth().height(48.dp).background(c.soft, CircleShape).semantics { contentDescription = hint },
         textStyle = Type.body, singleLine = true, cursorBrush = SolidColor(c.accent),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { onDone() },
     ) { field ->
         Box(Modifier.padding(horizontal = 20.dp), Alignment.CenterStart) {
-            if (value.isEmpty()) Text("Chercher un titre ou un artiste", color = c.dim, maxLines = 1)
+            if (value.isEmpty()) Text(hint, color = c.dim, maxLines = 1)
             field()
         }
     }

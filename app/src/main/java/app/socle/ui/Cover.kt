@@ -34,7 +34,7 @@ val LocalCovers = staticCompositionLocalOf<Covers?> { null }
 @Composable
 fun rememberCover(track: Track?, large: Boolean): Bitmap? {
     val covers = LocalCovers.current
-    val id = track?.id
+    val id = track?.image
     var bitmap by remember(id, large) { mutableStateOf(id?.let { covers?.cached(it, large) ?: covers?.cached(it, false) }) }
     LaunchedEffect(id, large) { if (id != null) covers?.load(id, large)?.let { bitmap = it } }
     return bitmap

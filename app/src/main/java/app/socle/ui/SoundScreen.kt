@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.socle.Screen
 import app.socle.SocleActions
 import app.socle.SocleState
 import app.socle.audio.EqMath
@@ -82,6 +83,11 @@ fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
         Text("Égaliseur", if (f.narrow) Type.of(20, 800, 1.1f) else Type.h2, maxLines = 1)
         Segments(listOf("Profils", "Genres"), if (set.genresTab) 1 else 0, c.soft) { a.eqTab(it == 1) }
         Toggle(set.eqOn, "Égaliseur actif") { a.eqOn() }
+    }
+
+    if (s.onSpotify) Column {
+        Text("Ces réglages n'agissent pas encore sur Spotify : il joue le son lui-même. Le Test Spotify dira si ton téléphone l'accepte.", Type.small, c.dim)
+        if (!s.locked) TextAction("Faire le Test Spotify") { a.show(Screen.SPOTIFY) }
     }
 
     var naming by rememberSaveable { mutableStateOf(false) }

@@ -26,6 +26,14 @@ Recherches du 26 décembre 2026. Rien n'a encore été testé sur un téléphone
   https://spotify.github.io/android-sdk/app-remote-lib/
 - Web API (playlists, recherche), niveau Personal : le propriétaire de l'appli doit être Premium, plus cinq utilisateurs au maximum, usage non commercial.
   https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers
+- Depuis février 2026, toute appli en mode développement demande un propriétaire Premium. Si l'abonnement s'arrête, l'identifiant ne répond plus.
+  Annoncé par Spotify ; pour App Remote précisément, à confirmer sur le téléphone.
+  https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security
+- Deux voies dans Socle, choisies toutes seules :
+  1. Lecteur vu par Android (`MediaSessionManager`, accès aux notifications) : titre, pochette, pause, suivant. Tous les comptes, sans identifiant. Ne dit pas le type de compte et ne donne pas les playlists.
+  2. App Remote, avec un identifiant : type de compte (`canPlayOnDemand`), changements en direct, playlists proposées par Spotify.
+- L'identifiant se saisit dans Socle : ni dans le dépôt, ni dans l'APK mis en ligne. Il est lié à l'empreinte de la clé de signature, donc attendre la clé définitive.
+- Reste à faire en Premium, avec la Web API : recherche dans Socle et toutes les playlists du compte.
 - Interdits : mixer ou superposer les morceaux, les synchroniser avec de la vidéo.
   https://developer.spotify.com/policy
   Les boucles vidéo sont donc à réserver aux fichiers personnels.

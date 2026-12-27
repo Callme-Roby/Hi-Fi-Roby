@@ -34,8 +34,12 @@ class Covers(private val context: Context) {
         cache.put(key(id, false), b)
     }
 
+    /** Où demander les pochettes de Spotify. */
+    var spotify: (suspend (String, Boolean) -> Bitmap?)? = null
+
     suspend fun load(id: String, large: Boolean): Bitmap? {
         cached(id, large)?.let { return it }
+        if (id.startsWith("spotify:")) return spotify?.invoke(id, large)?.also { cache.put(key(id, large), it) }
         if (none.get(id) == true) return null
         return withContext(io) {
             val b = if (large) embedded(id, 1080) else thumbnail(id) ?: embedded(id, 192)

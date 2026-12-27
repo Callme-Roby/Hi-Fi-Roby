@@ -14,7 +14,11 @@ data class Track(
     val album: String? = null,
     val albumId: Long = 0,
     val addedAt: Long = 0,
-)
+    /** Adresse de la pochette si ce n'est pas celle du morceau (Spotify). */
+    val cover: String? = null,
+) {
+    val image get() = cover ?: id
+}
 
 data class Playlist(val id: String, val name: String, val tracks: List<Track>)
 

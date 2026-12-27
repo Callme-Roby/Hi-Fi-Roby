@@ -1,5 +1,15 @@
 package app.socle
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performScrollTo
+import app.socle.data.Source
+import app.socle.spotify.Account
+import app.socle.spotify.Can
+import app.socle.spotify.Item
+import app.socle.spotify.Link
+import app.socle.spotify.Now
+import app.socle.spotify.Shelf
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -103,6 +113,86 @@ class ScreensTest {
     @Test fun sansAcces() = both("vide", true) { queue = emptyList(); library = emptyList(); allowed = false; output = Output("Téléphone", false) }
     @Test fun disqueParDefaut() = both("disque", true) { index = 4; locked = true; settings = settings.copy(theme = "Deezer", color = "#a238ff") }
     @Test fun soireeGardee() = both("fete-garde", false) { screen = Screen.PARTY; guarded = true }
+
+    // ---- Spotify : une interface par type de compte
+
+    private fun item(i: Int, title: String, sub: String, folder: Boolean = true) =
+        Item("$i", "spotify:playlist:$i", title, sub, "test:${i % 4}", true, folder)
+
+    private fun SocleState.spotify(kind: Account, can: Can) {
+        settings = settings.copy(source = Source.SPOTIFY)
+        durationMs = 204_000; positionMs = 72_000; playing = true
+        spotify.apply {
+            installed = true; access = true; account = kind
+            link = if (kind == Account.UNKNOWN) Link.OFF else Link.ON
+            now = Now(demo[0].copy(id = "spotify:track:0", cover = "test:0"), true, 72_000, can)
+            if (link == Link.ON) shelves = listOf(
+                Shelf("Écouté récemment", listOf(item(0, "Soirée d'été", "Playlist"), item(1, "Électro douce", "Playlist"), item(2, "Minuit", "Album"))),
+                Shelf("Fait pour toi", listOf(item(3, "Découvertes", "Playlist"), item(4, "Radar", "Playlist"))),
+            )
+        }
+    }
+    private val freeCan = Can(next = true)
+
+    @Test fun gratuitLecture() {
+        both("sp-gratuit-play", false) { spotify(Account.FREE, freeCan) }
+        rule.onNodeWithText("Spotify gratuit").assertExists()
+        rule.onNodeWithContentDescription("Lecture aléatoire").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Morceau suivant").assertIsEnabled()
+        rule.onNodeWithContentDescription("Morceau précédent").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Position dans le morceau").assertIsNotEnabled()
+        // La pastille n'est pas posée sur la pochette de Spotify.
+        rule.onNodeWithContentDescription("Lecture depuis").assertDoesNotExist()
+    }
+    @Test fun premiumLecture() {
+        both("sp-premium-play", false) { spotify(Account.PREMIUM, Can.ALL) }
+        rule.onNodeWithText("Spotify Premium").assertExists()
+        for (d in listOf("Lecture aléatoire", "Répéter ce morceau", "Morceau précédent", "Position dans le morceau"))
+            rule.onNodeWithContentDescription(d).assertIsEnabled()
+    }
+    /** L'abonnement change pendant que l'appli est ouverte : l'interface suit, dans les deux sens. */
+    @Test fun changementDeCompte() {
+        tall()
+        val s = state { spotify(Account.FREE, freeCan) }
+        shoot("sp-gratuit-play", s)
+        s.spotify.account = Account.PREMIUM; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Lecture aléatoire").assertExists()
+        s.spotify.account = Account.FREE; rule.waitForIdle()
+        rule.onNodeWithContentDescription("Lecture aléatoire").assertDoesNotExist()
+    }
+    @Test fun gratuitLectureCouche() = both("sp-gratuit-play", true) { spotify(Account.FREE, freeCan) }
+    @Test fun premiumLectureCouche() = both("sp-premium-play", true) { spotify(Account.PREMIUM, Can.ALL) }
+    @Test fun petitPremium() {
+        RuntimeEnvironment.setQualifiers("fr-w640dp-h360dp-land-xhdpi")
+        shoot("sp-petit", state { spotify(Account.PREMIUM, Can.ALL) })
+    }
+    @Test fun gratuitFile() = both("sp-gratuit-file", false) { screen = Screen.QUEUE; spotify(Account.FREE, freeCan) }
+    @Test fun premiumFile() = both("sp-premium-file", false) { screen = Screen.QUEUE; spotify(Account.PREMIUM, Can.ALL) }
+    @Test fun premiumTitres() = both("sp-premium-titres", false) {
+        screen = Screen.QUEUE; spotify(Account.PREMIUM, Can.ALL)
+        spotify.opened = item(0, "Soirée d'été", "Playlist")
+        spotify.tracks = demo.mapIndexed { i, t -> item(i, t.title, t.artist, false).copy(uri = "spotify:track:$i") }
+    }
+    @Test fun inconnuFile() = both("sp-inconnu-file", false) { screen = Screen.QUEUE; spotify(Account.UNKNOWN, freeCan) }
+    @Test fun inconnuFileCouche() = both("sp-inconnu-file", true) { screen = Screen.QUEUE; spotify(Account.UNKNOWN, freeCan) }
+    /** Pendant la soirée, rien ne doit ouvrir Spotify. */
+    @Test fun inconnuFileVerrouillee() {
+        both("sp-inconnu-verrou", false) { screen = Screen.QUEUE; locked = true; spotify(Account.UNKNOWN, freeCan) }
+        rule.onNodeWithText("Ouvrir Spotify").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Chercher dans Spotify").assertDoesNotExist()
+        rule.onNodeWithText("Vérifier mon compte").assertDoesNotExist()
+    }
+    @Test fun sansAccesSpotify() = both("sp-sans-acces", true) {
+        spotify(Account.UNKNOWN, freeCan); spotify.access = false; spotify.now = null; playing = false
+    }
+    @Test fun lien() = both("sp-lien", false) { screen = Screen.LINK; spotify(Account.UNKNOWN, freeCan); spotify.access = false }
+    @Test fun lienCouche() = both("sp-lien", true) { screen = Screen.LINK; spotify(Account.FREE, freeCan) }
+    @Test fun sonSpotify() = both("sp-son", true) { screen = Screen.SOUND; spotify(Account.FREE, freeCan) }
+    @Test fun reglagesSpotify() {
+        both("sp-reg", false) { screen = Screen.SETTINGS; spotify(Account.FREE, freeCan) }
+        rule.onNodeWithText("Connexion à Spotify").performScrollTo()
+        rule.onRoot().captureRoboImage("build/captures/port-sp-reg.png")
+    }
 
     /** En paysage, la marge à gauche de la pochette est égale à celle à droite du lecteur. */
     private fun balanced(name: String, w: Int, h: Int) {

@@ -54,5 +54,13 @@ Reprend les décisions de Roby pendant la maquette. En cas de doute, la maquette
 - Application de musique : Spotify, Deezer, SoundCloud, YouTube Music, Téléphone.
 - Toggles actifs : fond à 30 % d'opacité de la couleur d'accent.
 
+## Spotify, une interface par type de compte
+- Le type de compte vient de Spotify, jamais d'une supposition. S'il change pendant l'écoute, l'interface suit.
+- Gratuit : lecture, pause et suivant selon ce que Spotify permet, sans aléatoire ni répétition. Dans File, on lance une playlist, Spotify choisit l'ordre.
+- Premium : tous les boutons. Dans File, on ouvre une playlist, on choisit un titre ou on l'ajoute à la file.
+- Non vérifié (pas d'identifiant Spotify) : mêmes boutons que le compte gratuit, et le choix de la musique se fait dans Spotify.
+- Le type de compte s'affiche près du titre. Rien n'est posé sur la pochette de Spotify.
+- Pendant la soirée, si les sorties sont bloquées, rien n'ouvre Spotify.
+
 ## Hors périmètre
 - Fondu entre les morceaux : Roby le règle dans Spotify.

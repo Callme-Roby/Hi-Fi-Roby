@@ -25,9 +25,10 @@ if [ "$partie" = essais ]; then
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb shell cmd notification allow_dnd app.socle || true
+adb shell cmd notification allow_listener app.socle/app.socle.spotify.SpotifyListener || true
 adb logcat -c
 # Un essai à la fois, limité dans le temps : un blocage n'empêche pas les suivants.
-for essai in RealPhoneTest#lectureFileEtRecherche VisualTest#visuelChrome RealPhoneTest#egaliseurSurUneAutreSession RealPhoneTest#soiree; do
+for essai in RealPhoneTest#lectureFileEtRecherche VisualTest#visuelChrome RealPhoneTest#egaliseurSurUneAutreSession RealPhoneTest#soiree SpotifyLinkTest#piloterUnAutreLecteur; do
   echo "== Essai $essai"
   debut=$(date +%s)
   timeout 150 adb shell am instrument -w -e class "app.socle.$essai" \

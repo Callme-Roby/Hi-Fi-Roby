@@ -52,6 +52,20 @@
             </intent-filter>
         </service>
 
+        <!-- Donne à Socle le droit de piloter le lecteur de Spotify. Il ne reçoit aucune notification. -->
+        <service
+            android:name=".spotify.SpotifyListener"
+            android:exported="true"
+            android:label="@string/spotify_acces"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.notification.disabled_filter_types"
+                android:value="conversations|alerting|ongoing|silent" />
+        </service>
+
         <!-- Activé par l'hôte dans les réglages d'accessibilité, jamais par Socle -->
         <service
             android:name=".party.GuardService"

@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -11,6 +13,11 @@ val keystorePath: String? = System.getenv("SOCLE_KEYSTORE_FILE")
 val keystorePassword: String? = System.getenv("SOCLE_KEYSTORE_PASSWORD")
 val build: Int = System.getenv("SOCLE_BUILD_NUMBER")?.toIntOrNull() ?: 1
 
+// Facultatif, pour une compilation sur ordinateur : spotify.clientId=… dans local.properties, ignoré par Git.
+// L'APK mis en ligne n'en contient pas : on le saisit dans Socle.
+val spotifyClientId: String = rootProject.file("local.properties").takeIf { it.exists() }
+    ?.inputStream()?.use { Properties().apply { load(it) }.getProperty("spotify.clientId") }.orEmpty().trim()
+
 android {
     namespace = "app.socle"
     compileSdk = 36
@@ -21,6 +28,7 @@ android {
         targetSdk = 36
         versionCode = build
         versionName = "1.0.$build"
+        buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"$spotifyClientId\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -39,7 +47,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // Sans clé fournie : clé temporaire de la machine, signalée dans le nom de l'APK.
             signingConfig = signingConfigs.findByName("socle") ?: signingConfigs.getByName("debug")
         }
@@ -88,6 +96,9 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.coroutines.android)
     implementation(libs.serialization.json)
+    // Kit officiel de Spotify, absent des dépôts Maven. Il lit ses messages avec Gson.
+    implementation(files("libs/spotify/spotify-app-remote-release-0.8.0.aar"))
+    implementation(libs.gson)
 
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)

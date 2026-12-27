@@ -14,9 +14,13 @@ import app.socle.audio.SoundSettings
 import app.socle.data.Playlist
 import app.socle.data.Playlists
 import app.socle.data.Settings
+import app.socle.data.Source
 import app.socle.data.Track
+import app.socle.spotify.Can
+import app.socle.spotify.Item
+import app.socle.spotify.SpotifyState
 
-enum class Screen { PLAY, SOUND, QUEUE, PARTY, SETTINGS, SPOTIFY }
+enum class Screen { PLAY, SOUND, QUEUE, PARTY, SETTINGS, SPOTIFY, LINK }
 
 /** Étapes de l'écran de code. */
 enum class PinMode(val title: String) {
@@ -35,7 +39,18 @@ class SocleState {
     var playing by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0)
     var durationMs by mutableLongStateOf(0)
-    val track: Track? by derivedStateOf { queue.getOrNull(index) }
+    val track: Track? by derivedStateOf { if (onSpotify) spotify.now?.track else queue.getOrNull(index) }
+
+    val spotify = SpotifyState()
+    val onSpotify get() = settings.source == Source.SPOTIFY
+    /** Aléatoire et répétition : toujours avec tes fichiers, seulement en Premium avec Spotify. */
+    val fullControls get() = !onSpotify || spotify.premium
+    /** Ce que la source permet, moins ce que l'hôte a bloqué. */
+    val can: Can get() = if (skipBlocked) Can() else if (onSpotify) spotify.now?.can ?: Can() else Can.ALL
+    val shuffling get() = if (onSpotify) spotify.now?.shuffle == true else settings.shuffle
+    val repeating get() = if (onSpotify) spotify.now?.repeatOne == true else settings.repeatOne
+    /** Les invités ne peuvent pas quitter Socle : rien ne doit ouvrir une autre appli. */
+    val exitBlocked get() = locked && !settings.guests.exit
 
     var library by mutableStateOf<List<Track>>(emptyList())
     var allowed by mutableStateOf(false)
@@ -119,7 +134,19 @@ interface SocleActions {
     fun color(hex: String) {}
     fun theme(name: String) {}
 
+    fun source(source: Source) {}
     fun openSpotify() {}
+    fun searchSpotify(query: String) {}
+    fun allowSpotifyControl() {}
+    fun connectSpotify(clientId: String) {}
+    fun disconnectSpotify() {}
+    fun copy(what: String, text: String) {}
+    fun reloadSpotify() {}
+    fun openItem(item: Item) {}
+    fun closeItem() {}
+    fun playOpened() {}
+    fun playOpenedAt(index: Int) {}
+    fun enqueueItem(item: Item) {}
     fun openSystemEqualizer() {}
     fun copyReport() {}
 }

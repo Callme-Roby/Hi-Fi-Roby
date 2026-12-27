@@ -88,7 +88,8 @@ fun SocleApp(s: SocleState, a: SocleActions, covers: Covers?, probe: SpotifyProb
             when {
                 s.pinMode != null -> a.key("Annuler")
                 s.locked -> if (s.screen == Screen.PLAY) a.say("Sortie bloquée par l'hôte") else a.show(Screen.PLAY)
-                s.screen == Screen.SPOTIFY -> a.show(Screen.SETTINGS)
+                s.screen == Screen.SPOTIFY || s.screen == Screen.LINK -> a.show(Screen.SETTINGS)
+                s.screen == Screen.QUEUE && s.onSpotify && s.spotify.opened != null -> a.closeItem()
                 else -> a.show(Screen.PLAY)
             }
         }
@@ -181,7 +182,8 @@ private fun BoxWithConstraintsScope.Body(s: SocleState, a: SocleActions, probe: 
 @Composable
 private fun PanelContent(s: SocleState, a: SocleActions, probe: SpotifyProbe, f: Frame, side: Dp, top: Dp, bottom: Dp) {
     if (s.screen == Screen.QUEUE) {
-        QueueScreen(s, a, f, Modifier.fillMaxSize().padding(top = if (f.wide) top else 0.dp), PaddingValues(side, if (f.wide) 0.dp else 16.dp, side, 12.dp))
+        val screen: @Composable (Modifier, PaddingValues) -> Unit = { m, p -> if (s.onSpotify) SpotifyQueueScreen(s, a, f, m, p) else QueueScreen(s, a, f, m, p) }
+        screen(Modifier.fillMaxSize().padding(top = if (f.wide) top else 0.dp), PaddingValues(side, if (f.wide) 0.dp else 16.dp, side, 12.dp))
         return
     }
     val play = s.screen == Screen.PLAY
@@ -204,6 +206,7 @@ private fun PanelContent(s: SocleState, a: SocleActions, probe: SpotifyProbe, f:
                     Screen.PARTY -> PartyScreen(s, a)
                     Screen.SETTINGS -> SettingsScreen(s, a)
                     Screen.SPOTIFY -> SpotifyScreen(s, a, probe)
+                    Screen.LINK -> LinkScreen(s, a)
                     Screen.QUEUE -> Unit
                 }
             }
@@ -291,7 +294,7 @@ private fun Nav(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
     val c = colors()
     Row(modifier.testTag("navigation").widthIn(max = if (f.compact) 480.dp else 520.dp).fillMaxWidth().padding(if (f.compact) PaddingValues(6.dp, 0.dp) else PaddingValues(8.dp, 4.dp))) {
         for ((screen, icon, label) in items) {
-            val on = s.screen == screen || screen == Screen.SETTINGS && s.screen == Screen.SPOTIFY
+            val on = s.screen == screen || screen == Screen.SETTINGS && (s.screen == Screen.SPOTIFY || s.screen == Screen.LINK)
             val tap = Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).selectable(on, role = Role.Tab) { a.show(screen) }
             val tint = if (on) c.accent else c.dim
             val ink = if (on) c.ink else c.dim
