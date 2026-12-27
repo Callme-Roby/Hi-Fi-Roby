@@ -155,10 +155,11 @@ private fun BoxWithConstraintsScope.Body(s: SocleState, a: SocleActions, probe: 
                 }
             }
             if (!typing) Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                val limit = if (f.compact) full / 2 - 264.dp else if (full < 960.dp) full / 2 - 288.dp else min(260.dp, full / 2 - 300.dp)
+                val tight = f.compact && full < 850.dp
+                val limit = if (tight) full / 2 - 256.dp else if (f.compact) full / 2 - 264.dp else if (full < 960.dp) full / 2 - 288.dp else min(260.dp, full / 2 - 300.dp)
                 if (!play && full >= 700.dp) Mini(
-                    s, a, f, bare = full < 850.dp, background = Color(0x55000000),
-                    modifier = Modifier.align(Alignment.CenterStart).padding(start = if (full < 960.dp) 16.dp else 24.dp).widthIn(max = limit),
+                    s, a, f, bare = full < if (f.compact) 800.dp else 850.dp, background = Color(0x55000000),
+                    modifier = Modifier.align(Alignment.CenterStart).padding(start = if (tight) 8.dp else if (full < 960.dp) 16.dp else 24.dp).widthIn(max = limit),
                 )
                 Nav(s, a, f, Modifier.background(Color(0x55000000), RoundedCornerShape(24.dp)))
             }

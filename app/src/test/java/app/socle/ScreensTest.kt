@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -117,6 +118,13 @@ class ScreensTest {
     @Test fun margesMoyen() = balanced("marges-moyen", 891, 411)
     @Test fun margesPetit() = balanced("marges-petit", 640, 360)
     @Test fun margesTablette() = balanced("marges-tablette", 1280, 800)
+
+    /** Les marges de la caméra rétrécissent l'écran : le mini-lecteur garde sa pochette et son titre. */
+    @Test fun miniLecteurEtroit() {
+        RuntimeEnvironment.setQualifiers("fr-w816dp-h391dp-land-xhdpi")
+        shoot("mini-etroit", state { screen = Screen.SOUND })
+        assertEquals(1, rule.onAllNodesWithText("Dernier bain").fetchSemanticsNodes().size)
+    }
 
     @Test fun petitEcran() {
         RuntimeEnvironment.setQualifiers("fr-w640dp-h360dp-land-xhdpi")

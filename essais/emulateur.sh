@@ -103,17 +103,8 @@ adb exec-out screencap -p > resultats/verrou.png
 adb shell settings put secure enabled_accessibility_services app.socle/app.socle.party.GuardService
 adb shell settings put secure accessibility_enabled 1
 sleep 21 # au-delà, la garde n'attend plus de réponse à la demande d'épinglage
-garde() { # nom, commande
-  adb shell "$2"
-  local t couvert="" fenetres
-  for t in $(seq 14); do
-    sleep .4; fenetres=$(adb shell dumpsys window)
-    grep -q 'SocleGarde' <<< "$fenetres" && couvert=", écran couvert en attendant"
-    grep mCurrentFocus <<< "$fenetres" | tail -1 | grep -q 'app.socle/' && break
-  done
-  sleep 1.5 # et Socle y reste
-  if devant | grep -q 'app.socle/'; then echo "Garde, $1 : Socle est revenu (essai $t$couvert)"
-  else echo "Garde, $1 : ÉCHEC $(devant)$couvert"; ok=0; fi
+garde() { # nom, commande, numéro
+  python3 essais/retour.py "$1" "$2" || { ok=0; devant; }
   adb exec-out screencap -p > "resultats/garde-$3.png"
 }
 devant
