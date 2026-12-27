@@ -556,21 +556,23 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         Guard.armed = g.exit || a == null
         if (!g.exit && a != null) Kiosk.pin(a)
         applyGuard()
+        val warning = if (g.dnd && before == 0) "Soirée lancée, mais les notifications ne sont pas bloquées : autorisation manquante" else null
         when {
-            g.dnd && before == 0 -> say("Soirée lancée, mais les notifications ne sont pas bloquées : autorisation manquante")
+            warning != null -> say(warning)
             g.exit -> say("Mode soirée activé")
-            else -> watchPin()
         }
+        if (!g.exit) watchPin(quiet = warning != null)
     }
 
     /** Android demande une confirmation : on vérifie ce qui a été répondu avant d'annoncer quoi que ce soit. */
-    private fun watchPin() {
+    private fun watchPin(quiet: Boolean = false) {
         viewModelScope.launch {
             repeat(40) {
                 if (!state.locked) return@launch
                 if (Kiosk.pinned(socle)) {
                     Guard.armed = true
-                    return@launch say(if (Guard.on) "Mode soirée activé, sorties bloquées" else "Socle est épinglé à l'écran")
+                    if (!quiet) say(if (Guard.on) "Mode soirée activé, sorties bloquées" else "Socle est épinglé à l'écran")
+                    return@launch
                 }
                 delay(500)
             }

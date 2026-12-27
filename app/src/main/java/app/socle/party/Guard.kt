@@ -83,6 +83,8 @@ object Guard {
             0, 1, 2 -> s.closePanels()
             // Certains téléphones ont leur propre volet, qui n'obéit qu'à la touche Retour.
             4, 6 -> s.back()
+            // Dans les applis récentes, Android considère parfois que Socle est encore devant.
+            3, 5 -> s.bringBack()
             else -> if (turn % 6 == 0) s.closePanels()
         }
         // Le téléphone résiste : on couvre l'écran plutôt que de laisser le reste accessible.
@@ -147,7 +149,7 @@ class GuardService : AccessibilityService() {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.OPAQUE,
-        )
+        ).apply { title = "SocleGarde" }
         runCatching { (getSystemService(Context.WINDOW_SERVICE) as WindowManager).addView(v, p); cover = v }
     }
 

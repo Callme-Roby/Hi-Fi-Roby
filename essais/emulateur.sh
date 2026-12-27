@@ -105,18 +105,24 @@ adb shell settings put secure accessibility_enabled 1
 sleep 21 # au-delà, la garde n'attend plus de réponse à la demande d'épinglage
 garde() { # nom, commande
   adb shell "$2"
-  local t; for t in 1 2 3 4 5 6 7 8; do sleep .5; devant | grep -q 'app.socle/' && break; done
-  sleep 1 # et Socle y reste
-  if devant | grep -q 'app.socle/'; then echo "Garde, $1 : Socle est revenu (essai $t)"
-  else echo "Garde, $1 : ÉCHEC $(devant)"; ok=0; fi
+  local t couvert="" fenetres
+  for t in $(seq 14); do
+    sleep .4; fenetres=$(adb shell dumpsys window)
+    grep -q 'SocleGarde' <<< "$fenetres" && couvert=", écran couvert en attendant"
+    grep mCurrentFocus <<< "$fenetres" | tail -1 | grep -q 'app.socle/' && break
+  done
+  sleep 1.5 # et Socle y reste
+  if devant | grep -q 'app.socle/'; then echo "Garde, $1 : Socle est revenu (essai $t$couvert)"
+  else echo "Garde, $1 : ÉCHEC $(devant)$couvert"; ok=0; fi
+  adb exec-out screencap -p > "resultats/garde-$3.png"
 }
 devant
-garde accueil "input keyevent HOME"
-garde "geste vers le haut" "input swipe 540 2395 540 1200 250"
-garde "applis récentes" "input keyevent APP_SWITCH"
-garde notifications "cmd statusbar expand-notifications"
-garde "réglages rapides" "cmd statusbar expand-settings"
-garde "autre appli" "am start -a android.settings.SETTINGS"
+garde accueil "input keyevent HOME" 1
+garde "geste vers le haut" "input swipe 540 2395 540 1200 250" 2
+garde "applis récentes" "input keyevent APP_SWITCH" 3
+garde notifications "cmd statusbar expand-notifications" 4
+garde "réglages rapides" "cmd statusbar expand-settings" 5
+garde "autre appli" "am start -a android.settings.SETTINGS" 6
 adb exec-out screencap -p > resultats/garde.png
 adb logcat -d > resultats/journal-apk-final.txt
 if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|state=PlaybackState \{state=(PLAYING\(3\)|3)'; then
@@ -128,7 +134,7 @@ if grep -q 'Process: app.socle' resultats/journal-apk-final.txt; then grep -B1 -
 fi
 
 # Les captures, dans le journal : elles se relisent sans rien télécharger d'autre.
-[ "$partie" = apk ] && for i in apk-final demande verrou garde; do echo "CAPTURE $i $(base64 -w0 resultats/$i.png)"; done
+[ "$partie" = apk ] && for i in apk-final verrou garde-3 garde-4 garde-5 garde; do echo "CAPTURE $i $(base64 -w0 resultats/$i.png)"; done
 grep -E ' (E|W) Socle|Socle +:' resultats/journal*.txt | head -20
 for i in resultats/captures/*.jpg; do
   [ -f "$i" ] && echo "CAPTURE $(basename "$i" .jpg) $(base64 -w0 "$i")"
