@@ -210,7 +210,7 @@ class RealPhoneTest {
             rule.onNodeWithText("Actif sur Spotify").assertExists()
             rule.onNodeWithText("Voix claires").performClick()
             wait("le profil") { s.settings.preset == "Voix claires" && heard(one) }
-            rule.runOnUiThread { for (i in 0..60) model.setBands(listOf(0, 1, 2), i / 10f) }
+            rule.runOnUiThread { for (i in 0..60) model.setBands(listOf(1), i / 10f) }
             wait("la dernière position du curseur") { s.settings.eq[1] == 6f && heard(one) }
             rule.runOnUiThread { model.bassOn(); model.bass(9) }
             wait("le bass boost") { s.settings.bassOn && heard(one) }
