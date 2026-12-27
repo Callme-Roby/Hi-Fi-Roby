@@ -221,15 +221,18 @@ class RealPhoneTest {
             assertTrue("fermer l'ancienne session ne change rien", rule.runOnUiThread<Boolean> { heard(two) })
 
             rule.runOnUiThread { model.show(Screen.SPOTIFY); probe.apply(two.audioSessionId, SpotifyProbe.OBVIOUS, "essai", false) }
-            assertEquals(-12f, probe.readBack()!!.second[0], 3f)
+            assertEquals(EqMath.response(SpotifyProbe.OBVIOUS, EqMath.centers[0]).toFloat(), probe.readBack()!!.second[0], .1f)
             rule.runOnUiThread { model.show(Screen.SOUND) }
             wait("le réglage revient après l'essai") { heard(two) }
 
             rule.runOnUiThread { model.eqOn(); model.bassOn() }
             wait("tout éteint") { probe.link == EqLink.OFF && probe.readBack() == null && !EqualizerService.running }
             rule.runOnUiThread { model.eqOn() }; wait("rallumé") { heard(two) && EqualizerService.running }
+            // Éteindre et rallumer d'un coup ne doit laisser ni l'effet ni le service dans un état faux.
+            rule.runOnUiThread { model.eqOn(); model.eqOn() }; settle(1000)
+            wait("toujours en place") { heard(two) && EqualizerService.running }
             rule.runOnUiThread { model.source(Source.PHONE) }
-            wait("Spotify redevient normal") { probe.link == EqLink.OFF && probe.readBack() == null }
+            wait("Spotify redevient normal") { probe.link == EqLink.OFF && probe.readBack() == null && !EqualizerService.running }
         } finally {
             rule.runOnUiThread { model.source(Source.PHONE) }
             announce(two, closed); settle(300)

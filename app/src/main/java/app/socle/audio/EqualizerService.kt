@@ -38,21 +38,21 @@ class EqualizerService : Service() {
     override fun onTaskRemoved(rootIntent: Intent?) = (application as SocleApplication).probe.follow(null)
 
     override fun onCreate() { super.onCreate(); running = true }
-    override fun onDestroy() { running = false; asked = false; super.onDestroy() }
+    override fun onDestroy() { running = false; super.onDestroy() }
 
     companion object {
         private const val CHANNEL = "egaliseur"
         @Volatile var running = false
             private set
-        /** Le démarrage prend un instant : on retient la demande, pas seulement le résultat. */
+        /** Démarrer et arrêter prennent un instant : on compare à la demande et au résultat. */
         private var asked = false
 
         /** Android ne permet de démarrer que si Socle est à l'écran ; sinon on réessaie à son retour. */
         fun keep(context: Context, on: Boolean) {
-            if (on == asked) return
+            if (on == asked && on == running) return
             asked = on
             val i = Intent(context, EqualizerService::class.java)
-            runCatching { if (on) context.startService(i) else context.stopService(i) }.onFailure { asked = false }
+            runCatching { if (on) context.startService(i) else context.stopService(i) }
         }
     }
 }
