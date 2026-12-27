@@ -21,6 +21,13 @@ adb shell settings put global window_animation_scale 0
 # L'accueil d'Android émulé se fige parfois : son message ne doit pas couvrir Socle. Nos propres blocages sont lus dans le journal.
 adb shell settings put global hide_error_dialogs 1
 
+# Si l'accueil d'Android se fige quand même, on le ferme. Jamais Socle : son blocage doit faire échouer l'essai.
+degager() {
+  local fige
+  fige=$(adb shell dumpsys window | grep mCurrentFocus | grep -oE 'Application Not Responding: [A-Za-z0-9._]+' | head -1 | sed 's/.*: //')
+  if [ -n "$fige" ] && [ "$fige" != app.socle ]; then echo "Appli d'Android figée, fermée : $fige"; adb shell am force-stop "$fige"; sleep 2; fi
+}
+
 if [ "$partie" = essais ]; then
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 adb install -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -54,6 +61,7 @@ sleep 8
 toucher() { # par description ou par texte
   local essai
   for essai in 1 2 3; do
+  degager
   adb shell rm -f /sdcard/ecran.xml
   dit=$(adb shell uiautomator dump /sdcard/ecran.xml 2>&1)
   adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
@@ -105,6 +113,7 @@ adb shell settings put secure enabled_accessibility_services app.socle/app.socle
 adb shell settings put secure accessibility_enabled 1
 sleep 21 # au-delà, la garde n'attend plus de réponse à la demande d'épinglage
 garde() { # nom, commande, numéro
+  degager
   python3 essais/retour.py "$1" "$2" || { ok=0; devant; }
   adb exec-out screencap -p > "resultats/garde-$3.png"
 }
