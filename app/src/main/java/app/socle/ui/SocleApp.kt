@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +60,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
@@ -93,13 +95,22 @@ fun SocleApp(s: SocleState, a: SocleActions, covers: Covers?, probe: SpotifyProb
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val wide = maxWidth >= 600.dp && maxWidth >= maxHeight
             Box(Modifier.fillMaxSize().background(backdrop(colors, wide, s.screen == Screen.PLAY)))
-            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(if (wide) evenInsets() else WindowInsets.safeDrawing)) {
                 Body(s, a, probe, wide)
             }
             if (s.pinMode != null) PinScreen(s, a, compact = maxHeight < 460.dp)
             Toast(s)
         }
     }
+}
+
+/** Couché, la caméra n'est que d'un côté : on garde la même place de l'autre, sinon tout paraît décalé. */
+@Composable
+private fun evenInsets(): WindowInsets {
+    val i = WindowInsets.safeDrawing
+    val d = LocalDensity.current
+    val side = maxOf(i.getLeft(d, LayoutDirection.Ltr), i.getRight(d, LayoutDirection.Ltr))
+    return WindowInsets(side, i.getTop(d), side, i.getBottom(d))
 }
 
 /** Le dégradé de la maquette : 100° en paysage, de haut en bas en portrait, uni sur les autres écrans en portrait. */
@@ -130,12 +141,17 @@ private fun BoxWithConstraintsScope.Body(s: SocleState, a: SocleActions, probe: 
     val typing = WindowInsets.isImeVisible
     Column(Modifier.fillMaxSize()) {
         if (wide) {
-            Row(Modifier.weight(1f)) {
-                if (!typing) Stage(s, a, f, Modifier.weight(1f).fillMaxHeight())
-                BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
-                    val side = max(20.dp, maxWidth / 2 - 280.dp)
-                    val fit = StageFit.of(full / 2, maxHeight, f)
-                    PanelContent(s, a, probe, f, side, if (typing) 8.dp else fit.top, (maxHeight - fit.bottom - 10.dp).coerceAtLeast(0.dp))
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val high = maxHeight
+                val fit = StageFit.of(full, high, f)
+                if (typing) PanelContent(s, a, probe, f, max(20.dp, full / 2 - 280.dp), 8.dp, 0.dp)
+                else {
+                    // La pochette est centrée dans une zone qui garde la même marge de chaque côté d'elle.
+                    Stage(s, a, f, Modifier.width(fit.side + fit.margin * 2).fillMaxHeight(), fit.side)
+                    // 20 dp de plus de chaque côté : place pour les curseurs et les listes qui défilent.
+                    Box(Modifier.padding(start = fit.margin + fit.side + fit.gap - 20.dp).width(fit.panel + 40.dp).fillMaxHeight()) {
+                        PanelContent(s, a, probe, f, 20.dp, fit.top, (high - fit.bottom - 10.dp).coerceAtLeast(0.dp))
+                    }
                 }
             }
             if (!typing) Box(Modifier.fillMaxWidth(), Alignment.Center) {

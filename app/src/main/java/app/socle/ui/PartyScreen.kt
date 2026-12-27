@@ -1,5 +1,6 @@
 package app.socle.ui
 
+import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
@@ -59,7 +60,11 @@ fun PartyScreen(s: SocleState, a: SocleActions) {
         SettingRow("Toucher à l'égaliseur") {
             Toggle(g.eq, "Les invités peuvent toucher à l'égaliseur") { a.guests { it.copy(eq = !it.eq) } }
         }
-        SettingRow("Sortir de l'application", if (g.exit) "Le reste du téléphone est accessible" else "Socle est épinglé à l'écran") {
+        SettingRow("Sortir de l'application", when {
+            g.exit -> "Le reste du téléphone est accessible"
+            s.guarded -> "Bloqué dès que tu verrouilles"
+            else -> "Blocage simple, à renforcer plus bas"
+        }) {
             Toggle(g.exit, "Les invités peuvent sortir de l'application") { a.guests { it.copy(exit = !it.exit) } }
         }
         GroupTitle("Pendant la soirée", Modifier.padding(top = 16.dp))
@@ -78,17 +83,39 @@ fun PartyScreen(s: SocleState, a: SocleActions) {
     }
     Cta("Verrouiller", Icons.lock) { a.lock() }
     if (s.hasCode) TextAction("Changer le code") { a.changeCode() }
-    if (!g.exit) Column {
-        GroupTitle("À savoir sur l'épinglage", Modifier.padding(top = 8.dp, bottom = 4.dp))
+    if (!g.exit) GuardHelp(s, a)
+}
+
+/** L'épinglage d'Android laisse un geste de sortie. La garde le compense, mais seul l'hôte peut l'activer. */
+@Composable
+private fun GuardHelp(s: SocleState, a: SocleActions) {
+    val c = colors()
+    val xiaomi = Build.MANUFACTURER.equals("Xiaomi", true)
+    Column {
+        GroupTitle("Blocage renforcé", Modifier.padding(top = 8.dp, bottom = 4.dp))
         Text(
-            "Android te demandera de confirmer. L'épinglage bloque l'accueil et les autres applis, mais on peut en sortir par un geste. " +
-                "Pour que ce geste demande le verrouillage du téléphone, active l'option « Demander le code avant de détacher » " +
-                "dans Sécurité, Épinglage d'écran. Le blocage complet n'est pas encore branché.",
+            if (s.guarded) "Activé. Pendant la soirée, si quelqu'un ouvre les notifications, les réglages rapides ou une autre appli, Socle revient aussitôt. " +
+                "Les appels restent utilisables. Éteindre ou redémarrer le téléphone reste possible."
+            else "À activer une seule fois. Socle referme alors les notifications et les réglages rapides, et revient si quelqu'un ouvre une autre appli. " +
+                "Il ne lit rien de ce qui est à l'écran.",
             Type.small, c.dim,
         )
-        TextAction("Ouvrir les réglages de sécurité") { a.openSecuritySettings() }
+        if (s.guarded) TextAction("Voir le réglage") { a.openGuardSettings() }
+        else {
+            Step("1. Dans Accessibilité, cherche les applis téléchargées, touche « Socle, garde de la soirée » et active-la.")
+            TextAction("Ouvrir l'accessibilité") { a.openGuardSettings() }
+            Step("2. Si Android parle de « paramètre restreint », ouvre la fiche de Socle, puis le menu ⋮ et « Autoriser les paramètres restreints ». Reprends ensuite l'étape 1.")
+            TextAction("Ouvrir la fiche de Socle") { a.openAppPage() }
+        }
+        if (xiaomi) {
+            Step((if (s.guarded) "" else "3. ") + "Sur Xiaomi, autorise aussi « Ouvrir de nouvelles fenêtres en arrière-plan », pour que Socle puisse revenir tout seul.")
+            TextAction("Ouvrir les autorisations") { a.openWindowPermission() }
+        }
     }
 }
+
+@Composable
+private fun Step(text: String) = Text(text, Type.small, colors().ink, modifier = Modifier.padding(top = 8.dp))
 
 @Composable
 fun PinScreen(s: SocleState, a: SocleActions, compact: Boolean) {
@@ -121,7 +148,7 @@ fun PinScreen(s: SocleState, a: SocleActions, compact: Boolean) {
                     s.pinMessage, color = c.dim, align = TextAlign.Center,
                     modifier = Modifier.heightIn(min = 24.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 )
-                if (mode == PinMode.OUT && !s.settings.guests.exit && !s.pinned) Text(
+                if (mode == PinMode.OUT && !s.settings.guests.exit && !s.pinned && !s.guarded) Text(
                     "Attention : l'épinglage d'Android n'est pas actif, on peut sortir de Socle.",
                     Type.small, c.accent, align = TextAlign.Center, modifier = Modifier.padding(top = 8.dp),
                 )

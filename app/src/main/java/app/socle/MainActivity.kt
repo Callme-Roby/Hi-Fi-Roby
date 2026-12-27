@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.socle.party.Guard
 import app.socle.ui.SocleApp
 
 class MainActivity : ComponentActivity(), Pickers {
@@ -56,8 +57,19 @@ class MainActivity : ComponentActivity(), Pickers {
     override fun onResume() {
         super.onResume()
         model.activity = this
+        Guard.resumed = true
         model.pickers = this
         model.resumed()
+    }
+
+    override fun onPause() {
+        Guard.resumed = false
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        Guard.focused = hasFocus
     }
 
     override fun onStop() {

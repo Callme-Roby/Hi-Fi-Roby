@@ -75,6 +75,41 @@ adb exec-out screencap -p > resultats/apk-final.png
 adb shell input tap "$x" "$y"
 sleep 1
 python3 essais/barre.py pause || { echo "La ligne bouge en pause"; ok=0; }
+
+# La garde de la soirée, seule : on refuse l'épinglage, puis on essaie toutes les sorties.
+adb shell settings put secure enabled_accessibility_services app.socle/app.socle.party.GuardService
+adb shell settings put secure accessibility_enabled 1
+toucher text Soirée; sleep 1
+toucher text Verrouiller; sleep 1
+for tour in 1 2; do
+  toucher text 1; toucher text 2; toucher text 3; toucher text 4; sleep 1
+done
+sleep 2
+adb exec-out screencap -p > resultats/demande.png
+adb shell input keyevent BACK; sleep 1 # ferme la demande d'épinglage sans accepter
+for bouton in "No, thanks" "No thanks" "NO THANKS" "Got it" "GOT IT"; do
+  adb shell uiautomator dump /sdcard/ecran.xml > /dev/null; adb exec-out cat /sdcard/ecran.xml > resultats/ecran.xml
+  grep -qF "text=\"$bouton\"" resultats/ecran.xml && toucher text "$bouton" && sleep 1
+done
+echo "Épinglage : $(adb shell dumpsys activity activities | grep -oE 'mLockTaskModeState=[A-Z]+' | head -1)"
+adb exec-out screencap -p > resultats/verrou.png
+sleep 21 # au-delà, la garde n'attend plus de réponse à la demande d'épinglage
+devant() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
+garde() { # nom, commande
+  adb shell "$2"
+  local t; for t in 1 2 3 4 5 6 7 8; do sleep .5; devant | grep -q 'app.socle/' && break; done
+  sleep 1 # et Socle y reste
+  if devant | grep -q 'app.socle/'; then echo "Garde, $1 : Socle est revenu (essai $t)"
+  else echo "Garde, $1 : ÉCHEC $(devant)"; ok=0; fi
+}
+devant
+garde accueil "input keyevent HOME"
+garde "geste vers le haut" "input swipe 540 2395 540 1200 250"
+garde "applis récentes" "input keyevent APP_SWITCH"
+garde notifications "cmd statusbar expand-notifications"
+garde "réglages rapides" "cmd statusbar expand-settings"
+garde "autre appli" "am start -a android.settings.SETTINGS"
+adb exec-out screencap -p > resultats/garde.png
 adb logcat -d > resultats/journal-apk-final.txt
 if ! grep -A25 'app.socle' resultats/session.txt | grep -Eq 'state=(PLAYING|3)|state=PlaybackState \{state=(PLAYING\(3\)|3)'; then
   echo "L'APK final ne joue pas"; grep -E 'state=' resultats/session.txt; ok=0
@@ -85,7 +120,7 @@ if grep -q 'Process: app.socle' resultats/journal-apk-final.txt; then grep -B1 -
 fi
 
 # Les captures, dans le journal : elles se relisent sans rien télécharger d'autre.
-[ "$partie" = apk ] && echo "CAPTURE apk-final $(base64 -w0 resultats/apk-final.png)"
+[ "$partie" = apk ] && for i in apk-final demande verrou garde; do echo "CAPTURE $i $(base64 -w0 resultats/$i.png)"; done
 grep -E ' (E|W) Socle|Socle +:' resultats/journal*.txt | head -20
 for i in resultats/captures/*.jpg; do
   [ -f "$i" ] && echo "CAPTURE $(basename "$i" .jpg) $(base64 -w0 "$i")"

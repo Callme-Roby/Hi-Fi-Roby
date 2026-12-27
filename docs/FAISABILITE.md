@@ -8,6 +8,8 @@ Recherches du 26 décembre 2026. Rien n'a encore été testé sur un téléphone
 - Il exige que l'appli soit propriétaire de l'appareil (device owner), via `adb shell dpm set-device-owner`.
 - Android refuse tant qu'il reste des comptes (Google, etc.) sur le téléphone. Il faut les retirer avant.
 - Sans device owner, `startLockTask()` lance l'épinglage d'écran, que l'utilisateur peut quitter.
+- Solution intermédiaire, sans device owner : un service d'accessibilité peut refermer les volets (`GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE`, Android 12) et relancer Socle. Il réagit après le geste, il ne l'empêche pas : l'autre écran peut apparaître un instant. Éteindre ou redémarrer le téléphone reste possible.
+  Appli installée hors Play Store : Android 13 et plus demande d'« autoriser les paramètres restreints ». Xiaomi demande en plus l'autorisation d'ouvrir des fenêtres en arrière-plan. À tester sur le téléphone de Roby.
 - À décider avec Roby : téléphone dédié, ou épinglage simple sur son téléphone principal. Ne jamais lancer la commande device owner sans son accord explicite.
 
 ## Égaliseur sur Spotify (risque élevé, à tester en premier)

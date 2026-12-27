@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,8 +49,11 @@ import app.socle.visual.Palette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Où tombe la pochette en paysage : le panneau de droite s'aligne dessus. */
-class StageFit(val side: Dp, val top: Dp, val bottom: Dp) {
+/**
+ * Où tombent la pochette et le panneau en paysage. Les deux forment un bloc centré :
+ * la marge à gauche de la pochette est égale à celle à droite du panneau.
+ */
+class StageFit(val side: Dp, val top: Dp, val bottom: Dp, val margin: Dp, val gap: Dp, val panel: Dp) {
     companion object {
         fun of(width: Dp, height: Dp, f: Frame): StageFit {
             val padTop = if (f.compact) 8.dp else 16.dp
@@ -57,22 +61,25 @@ class StageFit(val side: Dp, val top: Dp, val bottom: Dp) {
             val padSide = if (f.compact) 16.dp else 24.dp
             val head = if (f.compact) 52.dp else 56.dp // sélecteur (44) et son espace
             val inner = height - padTop - padBottom
-            val side = min(width - padSide * 2, inner - head)
+            val side = min(width / 2 - padSide * 2, inner - head)
+            val gap = if (f.compact) 48.dp else 64.dp
+            val panel = min(min(560.dp, width / 2 - 40.dp), width - padSide * 2 - side - gap)
+            val margin = (width - side - gap - panel) / 2
             val top = padTop + (inner - head - side) / 2 + head
-            return StageFit(side, top, top + side)
+            return StageFit(side, top, top + side, margin, gap, panel)
         }
     }
 }
 
 @Composable
-fun Stage(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
+fun Stage(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier, fixed: Dp? = null) {
     val pad = if (f.compact) Modifier.padding(16.dp, 8.dp)
     else if (f.wide) Modifier.padding(24.dp, 16.dp, 24.dp, 12.dp) else Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp)
     BoxWithConstraints(modifier) {
         val full = maxWidth
         BoxWithConstraints(Modifier.fillMaxSize().then(pad), if (f.wide) Alignment.Center else Alignment.TopCenter) {
             val gap = if (f.compact) 8.dp else 12.dp
-            val side = min(maxWidth, maxHeight - 44.dp - gap)
+            val side = fixed ?: min(maxWidth, maxHeight - 44.dp - gap)
             Column(Modifier.width(side), Arrangement.spacedBy(gap), Alignment.CenterHorizontally) {
                 Segments(listOf("Pochette", "Visuel"), if (s.visual) 1 else 0) { a.visual(it == 1) }
                 Square(s, a, f, side)
@@ -99,7 +106,7 @@ fun Stage(s: SocleState, a: SocleActions, f: Frame, modifier: Modifier) {
 private fun Square(s: SocleState, a: SocleActions, f: Frame, side: Dp) {
     val shape = RoundedCornerShape(10.dp)
     Box(
-        Modifier.size(side).dropShadow(shape, Shadow(radius = 40.dp, color = Color(0x99000000), offset = DpOffset(0.dp, 14.dp)))
+        Modifier.testTag("pochette").size(side).dropShadow(shape, Shadow(radius = 40.dp, color = Color(0x99000000), offset = DpOffset(0.dp, 14.dp)))
             .clip(shape).background(Color(0xFF0E0F10)),
     ) {
         if (s.visual) Visual(s, a) else Cover(s.track, true, Modifier.fillMaxSize())

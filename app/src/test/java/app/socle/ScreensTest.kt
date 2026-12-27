@@ -11,6 +11,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -100,6 +101,23 @@ class ScreensTest {
     }
     @Test fun sansAcces() = both("vide", true) { queue = emptyList(); library = emptyList(); allowed = false; output = Output("Téléphone", false) }
     @Test fun disqueParDefaut() = both("disque", true) { index = 4; locked = true; settings = settings.copy(theme = "Deezer", color = "#a238ff") }
+    @Test fun soireeGardee() = both("fete-garde", false) { screen = Screen.PARTY; guarded = true }
+
+    /** En paysage, la marge à gauche de la pochette est égale à celle à droite du lecteur. */
+    private fun balanced(name: String, w: Int, h: Int) {
+        RuntimeEnvironment.setQualifiers("fr-w${w}dp-h${h}dp-land-xhdpi")
+        shoot(name, state { positionMs = 0 })
+        val cover = rule.onNodeWithTag("pochette").getUnclippedBoundsInRoot()
+        val bar = rule.onNodeWithContentDescription("Position dans le morceau").getUnclippedBoundsInRoot()
+        assertEquals("marges", cover.left.value, w - bar.right.value, 1f)
+        assertTrue("trop serré : ${cover.left}", cover.left.value >= 15.5f)
+        assertTrue("écart ${bar.left - cover.right}", (bar.left - cover.right).value in 40f..70f)
+    }
+    @Test fun margesRedmi() = balanced("marges-redmi", 986, 443)
+    @Test fun margesMoyen() = balanced("marges-moyen", 891, 411)
+    @Test fun margesPetit() = balanced("marges-petit", 640, 360)
+    @Test fun margesTablette() = balanced("marges-tablette", 1280, 800)
+
     @Test fun petitEcran() {
         RuntimeEnvironment.setQualifiers("fr-w640dp-h360dp-land-xhdpi")
         shoot("petit-play", state())

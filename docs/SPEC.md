@@ -5,6 +5,7 @@ Reprend les décisions de Roby pendant la maquette. En cas de doute, la maquette
 ## Mise en page
 - Usage principal : téléphone en paysage, posé. Le portrait est aussi pris en charge.
 - Paysage : pochette à gauche, panneau à droite, navigation centrée en bas de l'écran.
+- En paysage, la pochette et le panneau forment un bloc centré : même marge à gauche de la pochette et à droite du panneau, sur tous les écrans. La place de la caméra est compensée de l'autre côté. Cette consigne remplace la maquette.
 - Fond en dégradé, nom de l'enceinte Bluetooth en haut à gauche, dans la couleur d'accent.
 - Sélecteur Pochette / Visuel centré au-dessus de la pochette.
 - Source du son (logo et nom, ou picto téléphone) en bas à gauche de la pochette.
@@ -44,6 +45,8 @@ Reprend les décisions de Roby pendant la maquette. En cas de doute, la maquette
 - Bloquer les notifications, volume maximal.
 - Verrouillage par code à 4 chiffres. Seul le code met fin à la soirée. Cinq essais ratés : 30 secondes d'attente.
 - Verrouillé : Réglages inaccessibles.
+- Sorties à bloquer aussi : le geste du bas vers le haut (accueil, applis récentes), et les volets du haut (notifications, réglages rapides), à gauche comme à droite.
+- Blocage renforcé : un service d'accessibilité, activé par l'hôte, referme les volets et ramène Socle. Il ne lit pas l'écran, et laisse passer les appels.
 
 ## Réglages
 - 12 couleurs d'accent et une couleur libre.

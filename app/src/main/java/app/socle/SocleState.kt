@@ -47,6 +47,8 @@ class SocleState {
 
     var locked by mutableStateOf(false)
     var pinned by mutableStateOf(false)
+    /** La garde est activée dans les réglages d'accessibilité. */
+    var guarded by mutableStateOf(false)
     var hasCode by mutableStateOf(false)
     var mayBlockNotifications by mutableStateOf(false)
     var pinMode by mutableStateOf<PinMode?>(null)
@@ -110,6 +112,9 @@ interface SocleActions {
     fun changeCode() {}
     fun key(k: String) {}
     fun openSecuritySettings() {}
+    fun openGuardSettings() {}
+    fun openAppPage() {}
+    fun openWindowPermission() {}
 
     fun color(hex: String) {}
     fun theme(name: String) {}

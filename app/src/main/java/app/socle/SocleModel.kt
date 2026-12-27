@@ -29,6 +29,7 @@ import app.socle.data.Profile
 import app.socle.data.SavedQueue
 import app.socle.data.Settings
 import app.socle.data.Track
+import app.socle.party.Guard
 import app.socle.party.Kiosk
 import app.socle.party.PartyLock
 import com.google.common.util.concurrent.ListenableFuture
@@ -65,6 +66,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         state.settings = store.settings
         state.locked = party.locked
         state.hasCode = party.hasCode
+        applyGuard()
         applySound()
         audio.start()
         applyCap()
@@ -86,6 +88,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
                 delay(250)
                 player?.takeIf { it.isPlaying }?.let(::readPosition)
                 if (state.locked) state.pinned = Kiosk.pinned(app)
+                state.guarded = Guard.on
             }
         }
         refresh()
@@ -441,6 +444,22 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     override fun openSecuritySettings() =
         launch(Intent(AndroidSettings.ACTION_SECURITY_SETTINGS), "Ouvre les réglages de sécurité du téléphone")
 
+    override fun openGuardSettings() =
+        launch(Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS), "Ouvre les réglages d'accessibilité du téléphone")
+
+    override fun openAppPage() = launch(
+        Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", socle.packageName, null)),
+        "Ouvre la fiche de Socle dans les réglages du téléphone",
+    )
+
+    /** Page propre à Xiaomi ; à défaut, la fiche de l'appli y mène. */
+    override fun openWindowPermission() {
+        val i = Intent("miui.intent.action.APP_PERM_EDITOR").putExtra("extra_pkgname", socle.packageName)
+        if (runCatching { activity!!.startActivity(i) }.isFailure) openAppPage()
+    }
+
+    private fun applyGuard() { Guard.active = state.locked && !state.settings.guests.exit }
+
     private fun launch(i: Intent, otherwise: String) {
         runCatching { activity!!.startActivity(i) }.onFailure { say(otherwise) }
     }
@@ -534,7 +553,9 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         applyCap()
         state.screen = Screen.PLAY
         val a = activity
+        Guard.armed = g.exit || a == null
         if (!g.exit && a != null) Kiosk.pin(a)
+        applyGuard()
         when {
             g.dnd && before == 0 -> say("Soirée lancée, mais les notifications ne sont pas bloquées : autorisation manquante")
             g.exit -> say("Mode soirée activé")
@@ -547,15 +568,20 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         viewModelScope.launch {
             repeat(40) {
                 if (!state.locked) return@launch
-                if (Kiosk.pinned(socle)) return@launch say("Socle est épinglé à l'écran")
+                if (Kiosk.pinned(socle)) {
+                    Guard.armed = true
+                    return@launch say(if (Guard.on) "Mode soirée activé, sorties bloquées" else "Socle est épinglé à l'écran")
+                }
                 delay(500)
             }
-            if (state.locked) say("Épinglage non confirmé : on peut encore sortir de Socle")
+            Guard.armed = true
+            if (state.locked && !Guard.on) say("Épinglage non confirmé : on peut encore sortir de Socle")
         }
     }
 
     private fun endParty() {
         val before = party.state.previousFilter
+        Guard.active = false
         activity?.let(Kiosk::unpin)
         Kiosk.restore(socle, before)
         state.locked = false
@@ -566,10 +592,10 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         say("Soirée terminée")
     }
 
-    /** Si quelqu'un a retiré l'épinglage puis revient, on le redemande. */
+    /** Si quelqu'un a retiré l'épinglage puis revient, on le redemande ; avec la garde, c'est inutile. */
     fun resumed() {
         refresh()
-        if (state.locked && !state.settings.guests.exit) activity?.let {
+        if (state.locked && !state.settings.guests.exit && !Guard.on) activity?.let {
             if (!Kiosk.pinned(it)) { Kiosk.pin(it); watchPin() }
         }
     }
