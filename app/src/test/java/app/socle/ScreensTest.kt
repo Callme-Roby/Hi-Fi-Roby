@@ -186,6 +186,7 @@ class ScreensTest {
         spotify(Account.UNKNOWN, freeCan); spotify.access = false; spotify.now = null; playing = false
     }
     @Test fun lien() = both("sp-lien", false) { screen = Screen.LINK; spotify(Account.UNKNOWN, freeCan); spotify.access = false }
+    @Test fun lienEntendu() = both("sp-lien-entendu", false) { screen = Screen.LINK; spotify(Account.UNKNOWN, freeCan); spotify.access = false; spotify.heard = true }
     @Test fun lienCouche() = both("sp-lien", true) { screen = Screen.LINK; spotify(Account.FREE, freeCan) }
     @Test fun sonSpotify() = both("sp-son", true) { screen = Screen.SOUND; spotify(Account.FREE, freeCan) }
     @Test fun reglagesSpotify() {

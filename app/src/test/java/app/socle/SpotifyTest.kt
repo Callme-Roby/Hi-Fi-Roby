@@ -1,6 +1,7 @@
 package app.socle
 
 import android.app.Application
+import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.PlaybackState
 import androidx.test.core.app.ApplicationProvider
@@ -8,6 +9,7 @@ import app.socle.spotify.Account
 import app.socle.spotify.Can
 import app.socle.spotify.Item
 import app.socle.spotify.Link
+import app.socle.spotify.SpotifyBroadcast
 import app.socle.spotify.SpotifyControl
 import app.socle.spotify.SpotifyRemote
 import app.socle.spotify.SpotifySession
@@ -80,6 +82,21 @@ class SpotifyTest {
         assertFalse(n.playing)
         assertEquals("en pause, la position ne bouge pas", 9_000, n.position(n.at + 5000))
         assertNull(SpotifySession.now(null, p, null)); assertNull(SpotifySession.now(m, null, null))
+    }
+
+    @Test fun `les annonces de Spotify, sans autorisation`() {
+        val sent = System.currentTimeMillis()
+        val meta = Intent(SpotifyBroadcast.METADATA).putExtra("id", "spotify:track:1").putExtra("track", "T").putExtra("artist", "A")
+            .putExtra("length", 200_000).putExtra("timeSent", sent)
+        val a = SpotifyBroadcast.next(null, meta, true)!!
+        assertEquals("T" to "A", a.track.title to a.track.artist); assertEquals(200_000, a.track.durationMs); assertTrue(a.playing)
+        assertEquals(200_000, SpotifyBroadcast.next(null, Intent(meta).putExtra("length", 200), true)!!.track.durationMs)
+        // L'état arrive à part, avec le même identifiant.
+        val b = SpotifyBroadcast.next(a, Intent(SpotifyBroadcast.PLAYBACK).putExtra("id", "spotify:track:1").putExtra("playing", false).putExtra("playbackPosition", 9000).putExtra("timeSent", sent), false)!!
+        assertEquals("T", b.track.title); assertFalse(b.playing); assertEquals(9_000, b.position())
+        // Une annonce de la veille ne fait pas croire que la musique joue.
+        assertFalse(SpotifyBroadcast.next(null, Intent(meta).putExtra("playing", true).putExtra("timeSent", sent - 3_600_000), false)!!.playing)
+        assertNull("un état sans titre connu n'affiche rien", SpotifyBroadcast.next(null, Intent(SpotifyBroadcast.PLAYBACK).putExtra("playing", true), true))
     }
 
     @Test fun `les refus sont expliques`() {

@@ -40,6 +40,10 @@ import java.security.MessageDigest
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 
+/** Android bloque d'abord ces autorisations pour toute appli installée hors du Play Store. La manœuvre vaut pour les deux. */
+internal const val REFUSED = "Si Android répond « Accès refusé » ou « Paramètre restreint », c'est sa protection pour les applis installées hors du Play Store. " +
+    "Après ce refus, ouvre la fiche de Socle, touche ⋮ en haut à droite (parfois tout en bas de la page) puis « Autoriser les paramètres restreints »."
+
 /** Relier Spotify, en deux étapes : le piloter (tous les comptes), puis savoir quel compte c'est. */
 @Composable
 fun LinkScreen(s: SocleState, a: SocleActions) {
@@ -55,15 +59,26 @@ fun LinkScreen(s: SocleState, a: SocleActions) {
     }
 
     Part("1. Piloter Spotify")
-    if (y.access) Text("Autorisé. Socle affiche le titre en cours et commande lecture, pause et suivant.", color = c.accent)
+    if (y.access) Text("Autorisé. Socle affiche le titre et la pochette, et commande lecture, pause et suivant.", color = c.accent)
     else {
+        if (y.heard) Text("Ça marche : Spotify annonce son titre à Socle.", color = c.accent)
+        else {
+            Text("Marche avec tous les comptes, sans autorisation. Il faut activer un réglage dans Spotify :", Type.small, c.dim)
+            Text(
+                "• Ouvre Spotify, touche ta photo, puis Paramètres et confidentialité.\n" +
+                    "• Dans Lecture, active la diffusion de l'état de l'appareil. En anglais : « Device Broadcast Status ». Le nom peut varier.\n" +
+                    "• Lance un morceau, puis reviens dans Socle.",
+                Type.small,
+            )
+            Cta("Ouvrir Spotify") { a.openSpotify() }
+        }
+        Text("Pour avoir aussi la pochette (facultatif)", Type.smallBold, modifier = Modifier.padding(top = 6.dp))
         Text(
-            "Marche avec tous les comptes. Android appelle cette autorisation « Accès aux notifications » : Socle s'en sert seulement " +
-                "pour piloter Spotify, et demande à Android de ne lui transmettre aucune notification.",
+            "Cela demande l'autorisation « Accès aux notifications ». Socle s'en sert seulement pour piloter Spotify, " +
+                "et demande à Android de ne lui transmettre aucune notification. " + REFUSED,
             Type.small, c.dim,
         )
-        Cta("Autoriser") { a.allowSpotifyControl() }
-        Text("Si Android parle de « paramètre restreint », ouvre la fiche de Socle, puis le menu ⋮ et « Autoriser les paramètres restreints ». Reviens ensuite ici.", Type.small, c.dim)
+        TextAction("Demander l'autorisation") { a.allowSpotifyControl() }
         TextAction("Ouvrir la fiche de Socle") { a.openAppPage() }
     }
 

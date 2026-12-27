@@ -49,6 +49,8 @@ class SpotifyState {
     var installed by mutableStateOf(false)
     /** Accès aux notifications : c'est lui qui permet de piloter Spotify sans compte développeur. */
     var access by mutableStateOf(false)
+    /** Spotify annonce son titre de lui-même : pas besoin d'autorisation. */
+    var heard by mutableStateOf(false)
     var link by mutableStateOf(Link.OFF)
     var account by mutableStateOf(Account.UNKNOWN)
     /** Dernier refus de Spotify, en clair. */
@@ -61,5 +63,7 @@ class SpotifyState {
     var opened by mutableStateOf<Item?>(null)
     var tracks by mutableStateOf<List<Item>>(emptyList())
 
+    /** Un moyen de piloter Spotify fonctionne. */
+    val reachable get() = access || heard || link == Link.ON
     val premium get() = account == Account.PREMIUM
 }

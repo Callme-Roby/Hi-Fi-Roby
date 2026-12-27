@@ -1,8 +1,12 @@
 package app.socle
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -43,6 +47,52 @@ class SpotifyLinkTest {
     }
 
     private fun playback(state: Int, actions: Long) = PlaybackState.Builder().setState(state, 4_000, 1f).setActions(actions).build()
+
+    /** La voie sans autorisation : l'annonce de Spotify, puis les touches de casque. */
+    @Test fun piloterSansAutorisation() {
+        val s = SpotifyState()
+        lateinit var c: SpotifyControl
+        lateinit var player: MediaSession
+        // Android envoie les touches à la dernière appli qui a joué du son : le faux lecteur en joue, tout bas.
+        val rate = 44_100
+        val sound = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+            .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(rate * 2).build()
+        sound.write(ShortArray(rate) { (it % 50).toShort() }, 0, rate)
+        sound.setLoopPoints(0, rate, -1)
+        tools.runOnMainSync {
+            player = MediaSession(context, "faux lecteur").apply {
+                setCallback(object : MediaSession.Callback() {
+                    override fun onPlay() { got += "lecture" }
+                    override fun onPause() { got += "pause" }
+                    override fun onSkipToNext() { got += "suivant" }
+                })
+                setPlaybackState(playback(PlaybackState.STATE_PLAYING, PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY))
+                isActive = true
+            }
+            // Cette cible n'existe pas : Socle ne peut pas passer par l'accès aux notifications.
+            c = SpotifyControl(context, s, MainScope(), {}, {}, target = "appli.absente")
+            c.start("")
+        }
+        fun tell(action: String, playing: Boolean) = context.sendBroadcast(
+            Intent(action).setPackage(context.packageName).putExtra("id", "spotify:track:1").putExtra("track", "Annoncé").putExtra("artist", "Artiste")
+                .putExtra("length", 60_000).putExtra("playing", playing).putExtra("playbackPosition", 5_000).putExtra("timeSent", System.currentTimeMillis())
+        )
+        try {
+            sound.play()
+            tell("com.spotify.music.metadatachanged", true)
+            wait("le titre annoncé") { s.now?.track?.title == "Annoncé" && s.now?.playing == true && s.heard }
+            tools.runOnMainSync { c.next() }; wait("suivant") { "suivant" in got }
+            tools.runOnMainSync { c.playPause() }; wait("la pause") { "pause" in got }
+            tell("com.spotify.music.playbackstatechanged", false)
+            wait("la pause annoncée") { s.now?.playing == false }
+            tools.runOnMainSync { player.setPlaybackState(playback(PlaybackState.STATE_PAUSED, PlaybackState.ACTION_PLAY)); c.playPause() }
+            wait("la reprise") { "lecture" in got }
+        } finally {
+            sound.release()
+            tools.runOnMainSync { c.stop(); player.release() }
+        }
+    }
 
     @Test fun piloterUnAutreLecteur() {
         val s = SpotifyState()

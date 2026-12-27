@@ -29,9 +29,11 @@ Recherches du 26 décembre 2026. Rien n'a encore été testé sur un téléphone
 - Depuis février 2026, toute appli en mode développement demande un propriétaire Premium. Si l'abonnement s'arrête, l'identifiant ne répond plus.
   Annoncé par Spotify ; pour App Remote précisément, à confirmer sur le téléphone.
   https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security
-- Deux voies dans Socle, choisies toutes seules :
+- Trois voies dans Socle, choisies toutes seules :
   1. Lecteur vu par Android (`MediaSessionManager`, accès aux notifications) : titre, pochette, pause, suivant. Tous les comptes, sans identifiant. Ne dit pas le type de compte et ne donne pas les playlists.
-  2. App Remote, avec un identifiant : type de compte (`canPlayOnDemand`), changements en direct, playlists proposées par Spotify.
+  2. Annonces de Spotify (réglage « Device Broadcast Status ») et touches de casque : titre, pause, suivant. Aucune autorisation, pas de pochette. Voie proposée en premier, car Android 15 refuse d'abord l'accès aux notifications aux applis installées hors du Play Store.
+     https://developer.spotify.com/documentation/android/tutorials/android-media-notifications
+  3. App Remote, avec un identifiant : type de compte (`canPlayOnDemand`), changements en direct, playlists proposées par Spotify.
 - L'identifiant se saisit dans Socle : ni dans le dépôt, ni dans l'APK mis en ligne. Il est lié à l'empreinte de la clé de signature, donc attendre la clé définitive.
 - Reste à faire en Premium, avec la Web API : recherche dans Socle et toutes les playlists du compte.
 - Interdits : mixer ou superposer les morceaux, les synchroniser avec de la vidéo.

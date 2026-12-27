@@ -9,7 +9,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Choisit comment parler à Spotify : la connexion officielle si elle est là, sinon le lecteur vu par Android.
+ * Choisit comment parler à Spotify : la connexion officielle si elle est là, sinon le lecteur vu par Android,
+ * sinon les annonces de Spotify et les touches de casque, qui ne demandent aucune autorisation.
  * Le compte peut changer à tout moment : Spotify prévient, et l'interface suit.
  */
 class SpotifyControl(
@@ -18,13 +19,14 @@ class SpotifyControl(
     target: String = SpotifyProbe.SPOTIFY,
 ) : SpotifyRemote.Events {
     private val session = SpotifySession(context, target) { if (s.link != Link.ON) show(null) }
+    private val signals = SpotifyBroadcast(context) { s.heard = true; if (s.link != Link.ON) show(null) }
     private val remote = SpotifyRemote(context, this)
     private val installed = { runCatching { context.packageManager.getPackageInfo(target, 0) }.isSuccess }
     private var on = false
     private var loading: Job? = null
 
     private fun show(now: Now?) {
-        s.now = now ?: session.now.takeIf { s.link != Link.ON }
+        s.now = now ?: (session.now ?: signals.now).takeIf { s.link != Link.ON }
         changed()
     }
 
@@ -35,6 +37,7 @@ class SpotifyControl(
         on = true
         look()
         session.start()
+        signals.start()
         if (clientId.isNotEmpty() && s.installed && s.link == Link.OFF) connect(clientId, ask = false)
     }
 
@@ -42,6 +45,8 @@ class SpotifyControl(
         on = false
         remote.disconnect()
         session.stop()
+        signals.stop()
+        s.heard = false
         s.now = null
         s.problem = null
     }
@@ -114,11 +119,19 @@ class SpotifyControl(
     fun enqueue(item: Item) = remote.enqueue(item)
 
     private val official get() = s.link == Link.ON
+    private val seen get() = session.now != null
 
-    fun playPause() { if (s.now?.playing == true) pause() else if (official) remote.play() else session.play() }
-    fun pause() { if (official) remote.pause() else session.pause() }
-    fun next() { if (official) remote.next() else session.next() }
-    fun previous() { if (official) remote.previous() else session.previous() }
+    fun playPause() { if (s.now?.playing == true) pause() else if (official) remote.play() else if (seen) session.play() else wake() }
+    fun pause() { if (official) remote.pause() else if (seen) session.pause() else if (signals.now?.playing == true) signals.pause() }
+    fun next() { if (official) remote.next() else if (seen) session.next() else signals.next() }
+    fun previous() { if (official) remote.previous() else if (seen) session.previous() else signals.previous() }
+
+    /** Une touche de casque n'a pas de réponse : si rien ne joue ensuite, on le dit. */
+    private fun wake() {
+        signals.play()
+        scope.launch { delay(3000); if (on && !signals.sounding) say("Spotify n'a pas repris : relance le morceau dans Spotify") }
+    }
+
     fun seek(ms: Long) {
         s.now = s.now?.copy(positionMs = ms, at = android.os.SystemClock.elapsedRealtime())
         if (official) remote.seek(ms) else session.seek(ms)

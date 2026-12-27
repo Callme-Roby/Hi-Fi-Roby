@@ -62,9 +62,9 @@ fun SpotifyEmpty(s: SocleState, a: SocleActions) {
             Text("Spotify n'est pas installé", Type.title(28))
             Text("Installe l'appli Spotify et connecte-toi, puis reviens ici.", color = c.dim)
         }
-        !y.access && y.link != Link.ON -> {
+        !y.reachable -> {
             Text("Relie Spotify à Socle", Type.title(28))
-            Text("Il faut une autorisation d'Android pour afficher et piloter ce que joue Spotify.", color = c.dim)
+            Text("Un réglage à activer dans Spotify, et Socle affiche et pilote ce qu'il joue.", color = c.dim)
             if (!s.locked) Cta("Commencer") { a.show(Screen.LINK) }
         }
         else -> {

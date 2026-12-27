@@ -104,7 +104,7 @@ private fun GuardHelp(s: SocleState, a: SocleActions) {
         else {
             Step("1. Dans Accessibilité, cherche les applis téléchargées, touche « Socle, garde de la soirée » et active-la.")
             TextAction("Ouvrir l'accessibilité") { a.openGuardSettings() }
-            Step("2. Si Android parle de « paramètre restreint », ouvre la fiche de Socle, puis le menu ⋮ et « Autoriser les paramètres restreints ». Reprends ensuite l'étape 1.")
+            Step("2. $REFUSED Reprends ensuite l'étape 1.")
             TextAction("Ouvrir la fiche de Socle") { a.openAppPage() }
         }
         if (xiaomi) {

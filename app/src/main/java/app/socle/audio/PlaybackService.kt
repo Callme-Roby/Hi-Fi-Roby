@@ -38,7 +38,7 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         session = MediaSession.Builder(this, player)
-            .setCallback(Resolver)
+            .setCallback(Resolver(application as SocleApplication))
             .setSessionActivity(
                 PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
             )
@@ -54,7 +54,10 @@ class PlaybackService : MediaSessionService() {
     }
 
     /** L'écran n'envoie que l'identifiant du morceau : c'est aussi son adresse. */
-    private object Resolver : MediaSession.Callback {
+    private class Resolver(private val app: SocleApplication) : MediaSession.Callback {
+        /** Quand Spotify est la source, une touche de casque ne doit pas relancer les fichiers du téléphone. */
+        override fun onMediaButtonEvent(session: MediaSession, controllerInfo: MediaSession.ControllerInfo, intent: Intent) = app.onSpotify
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,

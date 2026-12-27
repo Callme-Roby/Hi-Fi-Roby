@@ -14,6 +14,9 @@ class SocleApplication : Application() {
     val covers by lazy { Covers(this) }
     val probe by lazy { SpotifyProbe(this) }
 
+    /** Spotify est la source choisie : le lecteur de Socle se tait. */
+    @Volatile var onSpotify = false
+
     override fun onCreate() {
         super.onCreate()
         // Écoute dès le lancement : Spotify n'annonce sa session qu'au moment où il l'ouvre.

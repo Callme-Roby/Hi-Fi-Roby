@@ -69,6 +69,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
 
     init {
         state.settings = store.settings
+        socle.onSpotify = state.onSpotify
         state.locked = party.locked
         state.hasCode = party.hasCode
         applyGuard()
@@ -114,6 +115,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     private fun edit(change: (Settings) -> Settings) {
         state.settings = change(state.settings)
         store.settings = state.settings
+        socle.onSpotify = state.onSpotify
     }
 
     override fun show(screen: Screen) {
