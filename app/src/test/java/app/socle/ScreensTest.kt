@@ -29,6 +29,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import app.socle.audio.Output
+import app.socle.audio.EqLink
 import app.socle.audio.SpotifyProbe
 import app.socle.data.Covers
 import app.socle.data.Presets
@@ -79,9 +80,11 @@ class ScreensTest {
                 Canvas(it).apply { drawColor(c.toInt()); drawCircle(100f, 100f, 60f, Paint().apply { color = Color.WHITE }) }
             })
         }
-        rule.setContent { SocleApp(s, object : SocleActions {}, covers, SpotifyProbe(app)) }
+        rule.setContent { SocleApp(s, object : SocleActions {}, covers, SpotifyProbe(app).also { it.link = link }) }
         rule.onRoot().captureRoboImage("build/captures/$name.png")
     }
+
+    private var link = EqLink.OFF
 
     private fun wide() = RuntimeEnvironment.setQualifiers("fr-w891dp-h411dp-land-xhdpi")
     private fun tall() = RuntimeEnvironment.setQualifiers("fr-w411dp-h891dp-port-xhdpi")
@@ -188,7 +191,9 @@ class ScreensTest {
     @Test fun lien() = both("sp-lien", false) { screen = Screen.LINK; spotify(Account.UNKNOWN, freeCan); spotify.access = false }
     @Test fun lienEntendu() = both("sp-lien-entendu", false) { screen = Screen.LINK; spotify(Account.UNKNOWN, freeCan); spotify.access = false; spotify.heard = true }
     @Test fun lienCouche() = both("sp-lien", true) { screen = Screen.LINK; spotify(Account.FREE, freeCan) }
-    @Test fun sonSpotify() = both("sp-son", true) { screen = Screen.SOUND; spotify(Account.FREE, freeCan) }
+    @Test fun sonSpotify() { link = EqLink.ACTIVE; both("sp-son", true) { screen = Screen.SOUND; spotify(Account.UNKNOWN, freeCan) } }
+    @Test fun sonSpotifyDebout() { link = EqLink.ACTIVE; both("sp-son", false) { screen = Screen.SOUND; spotify(Account.UNKNOWN, freeCan) } }
+    @Test fun sonSpotifyAttente() { link = EqLink.WAITING; both("sp-son-attente", false) { screen = Screen.SOUND; spotify(Account.UNKNOWN, freeCan) } }
     @Test fun reglagesSpotify() {
         both("sp-reg", false) { screen = Screen.SETTINGS; spotify(Account.FREE, freeCan) }
         rule.onNodeWithText("Connexion à Spotify").performScrollTo()

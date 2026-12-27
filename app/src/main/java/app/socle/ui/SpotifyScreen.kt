@@ -6,16 +6,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.socle.Screen
 import app.socle.SocleActions
 import app.socle.SocleState
+import app.socle.audio.EqLink
 import app.socle.audio.SoundSettings
 import app.socle.audio.SpotifyProbe
 
@@ -25,7 +22,8 @@ fun SpotifyScreen(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
     val c = colors()
     val installed = probe.installed()
     val session = probe.spotifySession
-    var classic by rememberSaveable { mutableStateOf(false) }
+    val classic = probe.classic
+    val live = probe.link == EqLink.ACTIVE || probe.link == EqLink.ASSUMED
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(Icons.back, "Retour aux réglages", modifier = Modifier.offset((-12).dp)) { a.show(Screen.SETTINGS) }
@@ -41,7 +39,8 @@ fun SpotifyScreen(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
 
     Step("2. Session audio")
     Text(
-        if (session != null) "Détectée : session n° $session" else "Aucune session Spotify détectée pour l'instant",
+        if (session != null && probe.assumed) "Dernière session connue : n° $session"
+        else if (session != null) "Détectée : session n° $session" else "Aucune session Spotify détectée pour l'instant",
         Type.bold, if (session != null) c.accent else c.ink,
     )
     probe.events.take(4).forEach {
@@ -51,19 +50,20 @@ fun SpotifyScreen(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
     Step("3. Essaie l'égaliseur")
     Text("« Couper les basses » est exagéré exprès : si l'effet marche, tu l'entends tout de suite.", Type.small, c.dim)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Segments(listOf("Méthode A", "Méthode B"), if (classic) 1 else 0, c.soft) { classic = it == 1 }
-        if (probe.active != null) TextAction("Retirer l'effet") { probe.remove() }
+        Segments(listOf("Méthode A", "Méthode B"), if (classic) 1 else 0, c.soft) { probe.classic = it == 1 }
+        if (probe.active != null) TextAction("Arrêter l'essai") { probe.endTest() }
     }
     fun attempt(target: Int?, sound: SoundSettings, label: String) {
         if (target == null) a.say("Il faut d'abord une session Spotify détectée") else probe.apply(target, sound, label, classic)
     }
     Cta("Couper les basses") { attempt(session, SpotifyProbe.OBVIOUS, "Basses coupées") }
-    Cta("Appliquer mon réglage") { attempt(session, s.sound, "Ton réglage") }
+    Text("L'essai s'arrête quand tu quittes cette page. La page Son utilise la méthode choisie ici.", Type.small, c.dim)
     val error = probe.error
     Text(
         when {
             error != null -> "Échec : $error"
             probe.active != null -> "Android dit que l'effet est actif : ${probe.active}. Est-ce que tu l'entends ?"
+            live -> "Ton réglage de la page Son est posé sur Spotify"
             else -> "Aucun effet en place"
         },
         Type.bold, if (error != null || probe.active != null) c.accent else c.dim,
@@ -79,7 +79,6 @@ fun SpotifyScreen(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
     Step("Résultat")
     Text("Copie le rapport et colle-le dans ta réponse, avec ce que tu as entendu.", Type.small, c.dim)
     Cta("Copier le rapport") { a.copyReport() }
-    Text("L'effet disparaît si Socle est fermé. C'est un essai, pas encore la vraie connexion à Spotify.", Type.small, c.dim)
 }
 
 @Composable

@@ -202,7 +202,7 @@ private fun PanelContent(s: SocleState, a: SocleActions, probe: SpotifyProbe, f:
             ) {
                 when (s.screen) {
                     Screen.PLAY -> PlayPanel(s, a, f)
-                    Screen.SOUND -> SoundScreen(s, a, f)
+                    Screen.SOUND -> SoundScreen(s, a, f, probe)
                     Screen.PARTY -> PartyScreen(s, a)
                     Screen.SETTINGS -> SettingsScreen(s, a)
                     Screen.SPOTIFY -> SpotifyScreen(s, a, probe)

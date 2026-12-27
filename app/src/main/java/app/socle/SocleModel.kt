@@ -125,6 +125,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
             screen == Screen.SOUND && !state.settings.guests.eq -> return say("L'hôte a bloqué l'égaliseur")
         }
         state.screen = screen
+        if (screen != Screen.SPOTIFY) probe.endTest()
         if (screen == Screen.PARTY) state.mayBlockNotifications = Kiosk.mayBlockNotifications(socle)
     }
 
@@ -145,6 +146,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         state.mayBlockNotifications = Kiosk.mayBlockNotifications(socle)
         state.volume = audio.percent()
         if (state.onSpotify) spotify.start(clientId) else spotify.look()
+        applySound()
         if (scan?.isActive == true) return
         scan = viewModelScope.launch {
             state.scanning = !libraryReady
@@ -395,7 +397,10 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
 
     // ---- Son
 
-    private fun applySound() { socle.eq.settings = state.sound }
+    private fun applySound() {
+        socle.eq.settings = state.sound
+        probe.follow(state.sound.takeIf { state.onSpotify })
+    }
 
     private fun editSound(change: (Settings) -> Settings) { edit(change); applySound() }
 
@@ -430,6 +435,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
     }
 
     override fun autoGenre() {
+        if (state.onSpotify) return say("Spotify ne donne pas le genre des morceaux : choisis-le ici")
         markEq()
         val on = !state.settings.auto
         editSound { it.copy(auto = on, eqOn = true) }
@@ -582,6 +588,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
         state.locked = true
         applyCap()
         state.screen = Screen.PLAY
+        probe.endTest()
         val a = activity
         Guard.armed = g.exit || a == null
         if (!g.exit && a != null) Kiosk.pin(a)
@@ -658,6 +665,7 @@ class SocleModel(app: Application) : AndroidViewModel(app), SocleActions, Player
             edit { it.copy(source = source) }
             readPlayback()
         }
+        applySound()
     }
 
     private fun readSpotify() {

@@ -19,6 +19,8 @@ Recherches du 26 décembre 2026. Rien n'a encore été testé sur un téléphone
 - Un autre fil signale que la session n'est plus détectée :
   https://community.spotify.com/t5/Android/Equalizer-and-system-audio-effects-not-working/td-p/7299118
 - L'effet global (session 0) est obsolète et dépend du téléphone.
+- **Prouvé sur le téléphone de Roby** (Redmi Note 13 Pro 5G, Android 15, 27/12/2026) : l'effet du Test Spotify s'entend. La page Son pose donc son réglage sur la session de Spotify.
+- L'effet vit dans Socle : un service au premier plan le garde quand Socle est en arrière-plan. Si Socle est fermé, le son de Spotify redevient normal.
 - Plan B : ouvrir l'égaliseur du système, et garder celui de Socle pour les fichiers locaux.
 
 ## Spotify

@@ -30,7 +30,8 @@ Reprend les décisions de Roby pendant la maquette. En cas de doute, la maquette
 ## Son
 - Égaliseur activable, mode Simple (3 réglages) ou 10 bandes, annuler.
 - Profils fournis, profils personnels à enregistrer et supprimer, préréglages par genre.
-- Mode Auto : suit le genre du morceau en cours.
+- Mode Auto : suit le genre du morceau en cours. Fichiers du téléphone seulement : Spotify ne donne pas le genre.
+- Avec Spotify comme source, les mêmes réglages agissent sur Spotify, et la page dit si c'est vraiment le cas.
 - Bass boost activable avec intensité.
 - Valeurs des préréglages : constantes `PRE` et `GEN` de la maquette.
 

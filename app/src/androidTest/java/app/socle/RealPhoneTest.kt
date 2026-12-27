@@ -24,7 +24,11 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
+import app.socle.audio.EqLink
+import app.socle.audio.EqMath
+import app.socle.audio.EqualizerService
 import app.socle.audio.SpotifyProbe
+import app.socle.data.Source
 import app.socle.party.Kiosk
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -179,6 +183,58 @@ class RealPhoneTest {
         announce(AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION)
         wait("la fermeture") { probe.spotifySession == null && probe.active == null }
         track.release()
+    }
+
+    /** Les réglages de la page Son, relus auprès d'Android sur la session du faux Spotify. */
+    @Test fun pageSonSurSpotify() {
+        fun track() = AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(44100).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(44100 * 4).build().apply { write(ShortArray(88200), 0, 88200); play() }
+        val probe = model.probe
+        val one = track(); val two = track()
+        fun announce(t: AudioTrack, action: String) = context.sendBroadcast(
+            Intent(action).putExtra(AudioEffect.EXTRA_AUDIO_SESSION, t.audioSessionId).putExtra(AudioEffect.EXTRA_PACKAGE_NAME, SpotifyProbe.SPOTIFY)
+        )
+        val opened = AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
+        val closed = AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION
+        fun heard(t: AudioTrack) = probe.link == EqLink.ACTIVE && probe.readBack().let { r ->
+            r != null && r.first == t.audioSessionId &&
+                r.second.indices.all { kotlin.math.abs(r.second[it] - EqMath.response(s.sound, EqMath.centers[it])) < .1 }
+        }
+        try {
+            rule.runOnUiThread { model.source(Source.SPOTIFY); model.show(Screen.SOUND) }
+            wait("l'attente de Spotify") { probe.link == EqLink.WAITING && EqualizerService.running }
+            announce(one, opened)
+            wait("le réglage posé dès l'annonce") { heard(one) }
+            rule.onNodeWithText("Actif sur Spotify").assertExists()
+            rule.onNodeWithText("Voix claires").performClick()
+            wait("le profil") { s.settings.preset == "Voix claires" && heard(one) }
+            rule.runOnUiThread { for (i in 0..60) model.setBands(listOf(0, 1, 2), i / 10f) }
+            wait("la dernière position du curseur") { s.settings.eq[1] == 6f && heard(one) }
+            rule.runOnUiThread { model.bassOn(); model.bass(9) }
+            wait("le bass boost") { s.settings.bassOn && heard(one) }
+            settle(300); shot("son-spotify")
+
+            announce(two, opened); wait("la nouvelle session") { heard(two) }
+            announce(one, closed); settle(500)
+            assertTrue("fermer l'ancienne session ne change rien", rule.runOnUiThread<Boolean> { heard(two) })
+
+            rule.runOnUiThread { model.show(Screen.SPOTIFY); probe.apply(two.audioSessionId, SpotifyProbe.OBVIOUS, "essai", false) }
+            assertEquals(-12f, probe.readBack()!!.second[0], 3f)
+            rule.runOnUiThread { model.show(Screen.SOUND) }
+            wait("le réglage revient après l'essai") { heard(two) }
+
+            rule.runOnUiThread { model.eqOn(); model.bassOn() }
+            wait("tout éteint") { probe.link == EqLink.OFF && probe.readBack() == null && !EqualizerService.running }
+            rule.runOnUiThread { model.eqOn() }; wait("rallumé") { heard(two) && EqualizerService.running }
+            rule.runOnUiThread { model.source(Source.PHONE) }
+            wait("Spotify redevient normal") { probe.link == EqLink.OFF && probe.readBack() == null }
+        } finally {
+            rule.runOnUiThread { model.source(Source.PHONE) }
+            announce(two, closed); settle(300)
+            one.release(); two.release()
+        }
     }
 
     companion object { @JvmStatic @BeforeClass fun files() = indexFiles() }

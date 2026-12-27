@@ -58,7 +58,9 @@ import androidx.compose.ui.unit.dp
 import app.socle.Screen
 import app.socle.SocleActions
 import app.socle.SocleState
+import app.socle.audio.EqLink
 import app.socle.audio.EqMath
+import app.socle.audio.SpotifyProbe
 import app.socle.data.Presets
 import kotlin.math.abs
 import kotlin.math.pow
@@ -76,7 +78,7 @@ fun decibels(v: Float): String {
 }
 
 @Composable
-fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
+fun SoundScreen(s: SocleState, a: SocleActions, f: Frame, probe: SpotifyProbe) {
     val c = colors()
     val set = s.settings
     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -85,10 +87,7 @@ fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
         Toggle(set.eqOn, "Égaliseur actif") { a.eqOn() }
     }
 
-    if (s.onSpotify) Column {
-        Text("Ces réglages n'agissent pas encore sur Spotify : il joue le son lui-même. Le Test Spotify dira si ton téléphone l'accepte.", Type.small, c.dim)
-        if (!s.locked) TextAction("Faire le Test Spotify") { a.show(Screen.SPOTIFY) }
-    }
+    if (s.onSpotify) SpotifySound(s, a, probe)
 
     var naming by rememberSaveable { mutableStateOf(false) }
     val chips = rememberScrollState()
@@ -99,9 +98,11 @@ fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
         Arrangement.spacedBy(8.dp),
     ) {
         val genre = s.track?.genre
-        if (set.genresTab) Chip(if (genre != null) "Auto : $genre" else "Auto", set.auto) { a.autoGenre() }
+        // Spotify ne dit pas le genre : le mode Auto n'y a pas d'effet.
+        val auto = set.auto && !s.onSpotify
+        if (set.genresTab) Chip(if (genre != null) "Auto : $genre" else "Auto", auto) { a.autoGenre() }
         for (p in if (set.genresTab) Presets.genres else Presets.profiles + set.mine) {
-            Chip(p.name, p.name == set.preset && !set.auto) { naming = false; a.preset(p.name) }
+            Chip(p.name, p.name == set.preset && !auto) { naming = false; a.preset(p.name) }
         }
         if (set.preset.isEmpty()) Chip("Personnalisé", true) {}
     }
@@ -130,6 +131,25 @@ fun SoundScreen(s: SocleState, a: SocleActions, f: Frame) {
                 "${set.bass} décibels", step = 1f,
             ) { a.bass(it.roundToInt()) }
             Text("+${set.bass} dB", Type.digits, modifier = Modifier.width(56.dp), align = TextAlign.End, maxLines = 1)
+        }
+    }
+}
+
+/** Dit si le réglage agit vraiment sur Spotify, et quoi faire sinon. */
+@Composable
+private fun SpotifySound(s: SocleState, a: SocleActions, probe: SpotifyProbe) {
+    val c = colors()
+    when (probe.link) {
+        EqLink.OFF -> Unit
+        EqLink.ACTIVE -> Text("Actif sur Spotify", Type.smallBold, c.accent)
+        EqLink.ASSUMED -> Text("Posé sur la dernière session connue de Spotify. Si tu n'entends aucun changement, ferme complètement Spotify et relance un morceau.", Type.small, c.dim)
+        EqLink.WAITING -> Column {
+            Text("En attente du son de Spotify. Lance un morceau. S'il joue déjà, ferme complètement Spotify et relance-le.", Type.small, c.dim)
+            if (!s.exitBlocked) TextAction("Ouvrir Spotify") { a.openSpotify() }
+        }
+        EqLink.FAILED -> Column {
+            Text("Sans effet sur Spotify : ${probe.error}", Type.small, c.accent)
+            if (!s.locked) TextAction("Ouvrir le Test Spotify") { a.show(Screen.SPOTIFY) }
         }
     }
 }
